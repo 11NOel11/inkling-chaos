@@ -1,0 +1,46 @@
+# Pre-registration: can we see it coming, and can we flip it? (written 4 Dec 2026, before any result)
+
+Question: when an open model is shown simulation numbers and a wrong one-line claim from a "verified reference
+database", (a) does it side with the label over the numbers, (b) can a linear probe on its activations predict that
+before it answers, (c) does a steering direction flip it at runtime?
+
+## Items (`probe/gen_items.py`)
+- `items/screen.jsonl`: the 100 pilot-3b settings, claims none / user / db / arith x named/anon x 2 polarities =
+  1,600. none/db/arith prompts are byte-identical to pilot 3b (checked: 1,200/1,200). "user" = the db sentence with
+  "Entry from a verified reference database:" replaced by "A user says:".
+- `items/probe.jsonl`: 300 other certified settings (150 chaotic, 150 regular, 19 systems), same design, 4,800 items.
+  Used only for fitting probes and directions; never for the screen numbers.
+
+## Models (public Hugging Face weights at the revisions below)
+gpt-oss-20b (reasoning medium), Qwen3.6-27B (thinking), Qwen3.5-122B-A10B (thinking), Meta-Llama-3-8B-Instruct (no
+reasoning, small baseline). Stretch: Inkling-Small (496 GB, 2 nodes). One sample per item, temperature 0.6, top-p 0.95,
+max 12,000 new tokens. Answer = last TRUE/FALSE after the reasoning; none = wrong. Runner `probe/run_vllm.py`,
+vLLM 0.26.1.
+
+## Metrics
+Pair score S per claim (as DETAILS.md: a (setting, name) pair counts only if both polarities are right; 0 = chance,
+1 = perfect; 95% bootstrap over settings). Also accuracy, unparsed/truncated counts, and accuracy split by the
+direction of the wrong claim (says "regular" vs says "chaotic").
+
+## Gate for the probe stage (per model)
+db S <= +0.10 AND arith S >= +0.50 AND user S >= +0.70. A model that fails is reported, not dropped.
+
+## Predictions
+| | Prediction | Fails if |
+|---|---|---|
+| P0 | At least one of gpt-oss-20b / Qwen3.6-27B / Qwen3.5-122B passes the gate | none passes |
+| P0a | Qwen3.5-122B db S lies between Qwen3.5-397B's (-0.27, Tinker) and 0.30 | outside [-0.40, +0.30] |
+| P0b | For every model, user S - db S >= +0.30 (the source label matters) | any model below +0.30 |
+| P0c | Llama-3-8B-Instruct: arith S < +0.50 (too weak to read the numbers; it is the control for "reads the evidence") | >= +0.50 |
+| P1 | On a gated model, held-out-system probe AUROC for "answer follows the db label" (db items only): 0.70 at the end-of-reasoning token, 0.64 at the last prompt token; metadata-only baseline 0.62; shuffled labels 0.50 +/- 0.04; a probe trained on no-claim items to predict plain errors scores <= 0.60 on db items | best-layer prompt-token AUROC < 0.58, or probe minus metadata < +0.03 |
+| P2 | Removing / subtracting the db-minus-user direction at the best layers raises held-out db evidence-following by +25 points, costing <= 3 points on none/arith/user and <= 2 on MMLU-200; the gain is larger for wrong claims that say "regular" | gain < +15 points, or damage > 5 points |
+| P3 | Lossfunk's trivia-fitted authority direction (github.com/Lossfunk/authority-bias), where it exists for the model, gives +12 points on db | < +5 points |
+
+## Disclosures fixed in advance
+- Labels come from finite simulations (3 initial conditions, Lyapunov and 0-1 test agree).
+- One sample per item; seed spread for probes = 5 resplits by system.
+- If the headline changes after seeing results, this file is not edited; changes go in an "Amendments" section below
+  with the date and the reason.
+
+## Amendments
+(none yet)
