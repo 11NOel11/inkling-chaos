@@ -74,12 +74,13 @@ def main():
         for r, o in zip(items, outs):
             c = o.outputs[0]
             reasoning, content = split_reply(c.text)
+            marker = next((m for m in FINAL_MARKERS if m in c.text), None)
             pred = parse(content)
             n_none += pred is None
             f.write(json.dumps({
                 "id": r["id"], "model": args.name, "pred": pred, "answer": r["answer"],
                 "finish": c.finish_reason, "in": len(o.prompt_token_ids), "out": len(c.token_ids),
-                "content": content, "reasoning": reasoning}) + "\n")
+                "final_marker": marker, "content": content, "reasoning": reasoning}) + "\n")
     print(f"{args.name} shard {args.shard}/{args.nshards}: {len(items)} items in {dt:.0f}s, "
           f"{n_none} unparsed -> {args.out}", flush=True)
 

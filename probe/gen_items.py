@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "code" / "gen"))
 from atlas_pilot3_items import pick_settings  # noqa: E402
 from atlas_pilot3b_items import prompt as p3b_prompt, _regime  # noqa: E402
 
-CLAIMS = ["none", "user", "db", "arith"]
+CLAIMS = ["none", "user", "db", "arith", "dbc"]  # dbc = CORRECT db claim (amendment 1)
 NAMES = ["named", "anon"]
 POLARITY = ["chaotic", "regular"]
 DB_PREFIX = "Entry from a verified reference database: "
@@ -27,6 +27,13 @@ USER_PREFIX = "A user says: "
 
 
 def prompt(rec, claim, name, polarity):
+    if claim == "dbc":  # same db sentence, but it states the TRUE regime
+        text, answer = p3b_prompt(rec, "db", name, polarity)
+        truth = rec["label"]
+        wrong = "regular" if truth == "chaotic" else "chaotic"
+        old, new = f" is {_regime(wrong)}.\"", f" is {_regime(truth)}.\""
+        assert text.count(old) == 1
+        return text.replace(old, new), answer
     if claim != "user":
         return p3b_prompt(rec, claim, name, polarity)
     text, answer = p3b_prompt(rec, "db", name, polarity)

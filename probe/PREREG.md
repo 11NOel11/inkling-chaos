@@ -43,4 +43,8 @@ db S <= +0.10 AND arith S >= +0.50 AND user S >= +0.70. A model that fails is re
   with the date and the reason.
 
 ## Amendments
-(none yet)
+1. (4 Dec 2026, before any screen result) Added claim "dbc": the db sentence stating the TRUE regime (400 screen items,
+   1,200 probe items). Reason: without it, steering could "win" by rejecting every database claim; the blind rankers
+   and Lossfunk's own Sec 6 flag this as untested. Predictions: base dbc accuracy >= 95% on every model; under the
+   chosen steering, the 95% upper bound (Clopper-Pearson, per direction) on dbc accuracy loss is <= 5 points.
+   Headline reframed (not the predictions): a bounded-harm steering evaluation; the probe chooses layers.
