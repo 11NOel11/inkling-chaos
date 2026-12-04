@@ -44,6 +44,7 @@ def main():
     ap.add_argument("--claims", default="")
     ap.add_argument("--template-kwargs", default="{}")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--prompt-only", action="store_true", help="skip the teacher-forced reasoning (no think position)")
     args = ap.parse_args()
 
     items = {r["id"]: r for r in map(json.loads, open(args.items))}
@@ -96,7 +97,7 @@ def main():
                 want["claimend"] = tok_at(base + q + 1)
                 break
         marker = r.get("final_marker")
-        full = pids + tok(r["reasoning"] + marker, add_special_tokens=False)["input_ids"] if marker else None
+        full = pids + tok(r["reasoning"] + marker, add_special_tokens=False)["input_ids"] if marker and not args.prompt_only else None
         if full:
             want["think"] = len(full) - 1
         keys = list(want)
