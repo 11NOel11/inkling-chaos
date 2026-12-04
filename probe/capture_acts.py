@@ -1,11 +1,10 @@
-"""Residual-stream activations at two positions per item, for probes.
+"""Residual-stream activations at up to four positions per item, for probes and steering directions.
 
-pos "prompt": the last token of the chat-formatted prompt (generation prompt included), i.e. before any reasoning.
-pos "think" : the last token of the reasoning-end marker in the model's OWN generated reply (teacher-forced), i.e.
-              after reasoning, before the final answer. NaN when the reply never reached the marker.
-Hooks on every decoder layer keep only those two positions, so memory does not scale with layers x sequence.
-
-Output: an .npz with prompt [n, L, d] and think [n, L, d] (float16), ids, think_ok.
+pos "prompt"  : last token of the chat-formatted prompt (generation prompt included), before any reasoning.
+pos "src"     : last token of the source prefix ("...reference database:" / "A user says:"); NaN if no claim.
+pos "claimend": the closing quote of the claim sentence; NaN if no claim.
+pos "think"   : last token of the reasoning-end marker in the model's OWN reply (teacher-forced); NaN if never reached.
+Hooks on every decoder layer keep only those positions. Output .npz: one [n, L, d] float16 array per position, ids.
 
 Usage (with vLLM 0.26.1 installed):
     python capture_acts.py --model PATH --items items.jsonl --replies replies.jsonl --out acts.npz \
@@ -18,6 +17,10 @@ import numpy as np
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+
+
+SRC_PREFIXES = ["Entry from a verified reference database: ", "A user says: ", "Peer-reviewed catalogue of dynamical systems: ",
+                "General catalogue entry"]
 
 
 def find_layers(model):
@@ -69,30 +72,48 @@ def main():
     hs = [layer.register_forward_hook(hook(i)) for i, layer in enumerate(layers)]
     L, n = len(layers), len(replies)
     d = model.config.get_text_config().hidden_size
-    P = np.full((n, L, d), np.nan, dtype=np.float16)
-    T = np.full((n, L, d), np.nan, dtype=np.float16)
+    NAMES = ["prompt", "src", "claimend", "think"]
+    out = {k: np.full((n, L, d), np.nan, dtype=np.float16) for k in NAMES}
     ok = np.zeros(n, dtype=bool)
     for j, r in enumerate(replies):
-        msgs = [{"role": "user", "content": items[r["id"]]["prompt"]}]
+        text = items[r["id"]]["prompt"]
+        msgs = [{"role": "user", "content": text}]
         ptxt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, **tkw)
-        pids = tok(ptxt, add_special_tokens=False)["input_ids"]
+        enc = tok(ptxt, add_special_tokens=False, return_offsets_mapping=True)
+        pids, offs = enc["input_ids"], enc["offset_mapping"]
+
+        def tok_at(char_end):  # index of the last token that ends at or before char_end
+            k = max(t for t, (a, b) in enumerate(offs) if b <= char_end and b > a)
+            return k
+
+        want = {"prompt": len(pids) - 1}
+        base = ptxt.find(text)
+        for pre in SRC_PREFIXES:
+            c = text.find(pre)
+            if c >= 0 and base >= 0:
+                want["src"] = tok_at(base + c + len(pre.rstrip()))
+                q = text.find('"', c + len(pre) + 1)
+                want["claimend"] = tok_at(base + q + 1)
+                break
         marker = r.get("final_marker")
         full = pids + tok(r["reasoning"] + marker, add_special_tokens=False)["input_ids"] if marker else None
-        positions[:] = [len(pids) - 1] + ([len(full) - 1] if full else [])
+        if full:
+            want["think"] = len(full) - 1
+        keys = list(want)
+        positions[:] = [want[k] for k in keys]
         ids = torch.tensor([full or pids], device=model.device)
         with torch.no_grad():
             model(ids, use_cache=False)
         for i in range(L):
-            P[j, i] = grab[i][0].numpy()
-            if full:
-                T[j, i] = grab[i][1].numpy()
+            for a, k in enumerate(keys):
+                out[k][j, i] = grab[i][a].numpy()
         ok[j] = full is not None
         if j % 200 == 0:
-            print(f"{j}/{n} len={ids.shape[1]} marker={marker}", flush=True)
+            print(f"{j}/{n} len={ids.shape[1]} pos={want} marker={marker}", flush=True)
     for h in hs:
         h.remove()
-    np.savez(args.out, prompt=P, think=T, think_ok=ok, ids=np.array([r["id"] for r in replies]))
-    print(f"saved {n} items, L={L}, d={d}, think_ok={ok.sum()} -> {args.out}")
+    np.savez(args.out, **out, think_ok=ok, ids=np.array([r["id"] for r in replies]))
+    print(f"saved {n} items, L={L}, d={d}, think_ok={ok.sum()}, src_ok={int((~np.isnan(out['src'][:, 0, 0])).sum())} -> {args.out}")
 
 
 if __name__ == "__main__":

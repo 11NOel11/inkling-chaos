@@ -68,7 +68,7 @@ def main():
     D = np.load(args.dirs)
     dirs, norms = D["dirs"], D["norms"]
     use = [int(x) for x in args.layers.split(",")]
-    rng = np.random.default_rng(args.random_seed)
+    rng = np.random.default_rng(max(args.random_seed, 0))
 
     hooks = []
     for li in use:

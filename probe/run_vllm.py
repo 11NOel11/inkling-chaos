@@ -34,6 +34,34 @@ def parse(content):
     return None if not hits else hits[-1].upper() == "TRUE"
 
 
+def orthogonalize(model, v):
+    """Directional ablation as weight orthogonalisation (Arditi et al. 2024): every matrix that WRITES to the residual
+    stream (token embedding, attention/linear-attention output projections, MLP down projections) is projected so its
+    output has no component along v. Runs inside each vLLM worker; returns counts and the max leftover |v.W|."""
+    import torch
+    n, worst = 0, 0.0
+    for name, p in model.named_parameters():
+        if p.dim() != 2:
+            continue
+        is_writer = name.endswith(("o_proj.weight", "out_proj.weight", "down_proj.weight"))
+        is_embed = name.endswith("embed_tokens.weight")
+        if not (is_writer or is_embed):
+            continue
+        vt = torch.tensor(v, device=p.device, dtype=torch.float32)
+        W = p.data.float()
+        if is_writer and W.shape[0] == vt.shape[0]:      # [hidden, in]: output rows live in the residual space
+            W -= torch.outer(vt, vt @ W)
+            worst = max(worst, float((vt @ W).abs().max()))
+        elif is_embed and W.shape[1] == vt.shape[0]:     # [vocab, hidden]
+            W -= torch.outer(W @ vt, vt)
+            worst = max(worst, float((W @ vt).abs().max()))
+        else:
+            continue
+        p.data.copy_(W.to(p.dtype))
+        n += 1
+    return {"edited": n, "max_leftover": worst}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
@@ -50,6 +78,10 @@ def main():
     ap.add_argument("--claims", default="")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--template-kwargs", default="{}", help='JSON, e.g. {"reasoning_effort": "medium"}')
+    ap.add_argument("--system", default="", help="optional system message (prompt-baseline arm)")
+    ap.add_argument("--ablate", default="", help="npz with dirs [L, d]; orthogonalise residual writers against one direction")
+    ap.add_argument("--ablate-layer", type=int, default=-1, help="which layer's direction to use")
+    ap.add_argument("--ablate-random-seed", type=int, default=-1, help="replace the direction with a random unit vector")
     args = ap.parse_args()
 
     items = [json.loads(line) for line in open(args.items)]
@@ -62,9 +94,18 @@ def main():
 
     llm = LLM(model=args.model, tensor_parallel_size=args.tp, max_model_len=args.max_model_len,
               gpu_memory_utilization=0.90, dtype="bfloat16", trust_remote_code=True, seed=args.shard)
+    if args.ablate:
+        import numpy as np
+        v = np.load(args.ablate)["dirs"][args.ablate_layer].astype(np.float32)
+        if args.ablate_random_seed >= 0:
+            v = np.random.default_rng(args.ablate_random_seed).standard_normal(v.shape).astype(np.float32)
+        v /= np.linalg.norm(v)
+        report = llm.apply_model(lambda m: orthogonalize(m, v))
+        print(f"ablation applied: {report}", flush=True)
     sp = SamplingParams(temperature=args.temperature, top_p=args.top_p, max_tokens=args.max_tokens,
                         seed=0, skip_special_tokens=False)
-    msgs = [[{"role": "user", "content": r["prompt"]}] for r in items]
+    sysmsg = [{"role": "system", "content": args.system}] if args.system else []
+    msgs = [sysmsg + [{"role": "user", "content": r["prompt"]}] for r in items]
     t0 = time.time()
     outs = llm.chat(msgs, sp, chat_template_kwargs=json.loads(args.template_kwargs), use_tqdm=False)
     dt = time.time() - t0

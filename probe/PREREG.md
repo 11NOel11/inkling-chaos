@@ -48,3 +48,12 @@ db S <= +0.10 AND arith S >= +0.50 AND user S >= +0.70. A model that fails is re
    and Lossfunk's own Sec 6 flag this as untested. Predictions: base dbc accuracy >= 95% on every model; under the
    chosen steering, the 95% upper bound (Clopper-Pearson, per direction) on dbc accuracy loss is <= 5 points.
    Headline reframed (not the predictions): a bounded-harm steering evaluation; the probe chooses layers.
+2. (4 Dec 2026, AFTER the screen results for Llama-3-8B, gpt-oss-20b, Qwen3.6-27B; post hoc, flagged as such)
+   Gate outcome as pre-registered: no model passed. gpt-oss-20b failed user S (+0.64 < +0.70); Qwen3.6-27B failed
+   arith S (+0.09 < +0.50); Llama failed arith and user. P0 is recorded as FAILED.
+   Decision: continue the probe/steering stages on Qwen3.6-27B (db S -0.30, user S +1.00, none 99%, dbc 100%,
+   103/200 db pairs label-following in both polarities) and keep gpt-oss-20b as a second, weaker case. Reason: the
+   arith criterion was meant to exclude models that cannot read the numbers; Qwen3.6-27B reads them (none 99%) and
+   still defers to a db claim that misstates them, which is the Inkling 2 Small pattern (arith 69%), not an inability.
+   The gpt-oss probe result is reported against both the pre-registered linear baseline and a stronger, unregistered
+   boosting baseline (decision trail row 4).
