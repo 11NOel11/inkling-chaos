@@ -44,6 +44,8 @@ def main():
     ap.add_argument("--C", type=float, default=0.01)
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--layer-step", type=int, default=1)
+    ap.add_argument("--positions", default="prompt,think")
+    ap.add_argument("--no-dirs", action="store_true")
     args = ap.parse_args()
 
     A = np.load(args.acts)
@@ -95,7 +97,7 @@ def main():
             continue
         res[("meta", -1, "all")].append(auc(y_db[te], fit_score(M_db[tr], y_db[tr], M_db[te], 1.0)))
         trn = ~np.isin(sys_none, list(test_sys))
-        for pos in ["prompt", "think"]:
+        for pos in args.positions.split(","):
             X = A[pos]
             ok = np.array([not np.isnan(X[idx[i], 0, 0]) for i in db])
             okn = np.array([not np.isnan(X[idx[i], 0, 0]) for i in none])
@@ -111,6 +113,8 @@ def main():
                     res[(pos, li, f"wrong-{w}")].append(auc(y_db[m_te][sub], sc[sub]))
                 yperm = rng.permutation(y_db[m_tr])
                 res[(pos, li, "shuffled")].append(auc(y_db[m_te], fit_score(Xdb[m_tr], yperm, Xdb[m_te], args.C)))
+                if not none:
+                    continue
                 Xn = np.stack([X[idx[i], li] for i in none]).astype(np.float32)
                 mn = trn & okn
                 if len(set(y_none[mn])) == 2:
@@ -122,7 +126,7 @@ def main():
     json.dump(out, open(f"{args.out_dir}/probe_auroc.json", "w"), indent=1)
     meta_auc = out.get("meta|-1|all", [float("nan")])[0]
     print(f"metadata baseline AUROC {meta_auc:.3f}")
-    for pos in ["prompt", "think"]:
+    for pos in args.positions.split(","):
         best = max((v[0], k) for k, v in out.items() if k.startswith(pos + "|") and k.endswith("|all"))
         li = int(best[1].split("|")[1])
         g = lambda kind: out.get(f"{pos}|{li}|{kind}", [float("nan"), 0, 0])
@@ -130,6 +134,8 @@ def main():
               f"shuffled {g('shuffled')[0]:.3f} | generic-error {g('generic')[0]:.3f} | "
               f"wrong-regular {g('wrong-regular')[0]:.3f} | wrong-chaotic {g('wrong-chaotic')[0]:.3f}")
 
+    if args.no_dirs:
+        return
     # steering directions: db minus user at the prompt position, fitted on the systems NOT held out in split 0
     fit_sys = [s for s in systems if s not in splits[0]]
     P = A["prompt"]

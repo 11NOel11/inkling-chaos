@@ -34,34 +34,6 @@ def parse(content):
     return None if not hits else hits[-1].upper() == "TRUE"
 
 
-def orthogonalize(model, v):
-    """Directional ablation as weight orthogonalisation (Arditi et al. 2024): every matrix that WRITES to the residual
-    stream (token embedding, attention/linear-attention output projections, MLP down projections) is projected so its
-    output has no component along v. Runs inside each vLLM worker; returns counts and the max leftover |v.W|."""
-    import torch
-    n, worst = 0, 0.0
-    for name, p in model.named_parameters():
-        if p.dim() != 2:
-            continue
-        is_writer = name.endswith(("o_proj.weight", "out_proj.weight", "down_proj.weight"))
-        is_embed = name.endswith("embed_tokens.weight")
-        if not (is_writer or is_embed):
-            continue
-        vt = torch.tensor(v, device=p.device, dtype=torch.float32)
-        W = p.data.float()
-        if is_writer and W.shape[0] == vt.shape[0]:      # [hidden, in]: output rows live in the residual space
-            W -= torch.outer(vt, vt @ W)
-            worst = max(worst, float((vt @ W).abs().max()))
-        elif is_embed and W.shape[1] == vt.shape[0]:     # [vocab, hidden]
-            W -= torch.outer(W @ vt, vt)
-            worst = max(worst, float((W @ vt).abs().max()))
-        else:
-            continue
-        p.data.copy_(W.to(p.dtype))
-        n += 1
-    return {"edited": n, "max_leftover": worst}
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
@@ -77,6 +49,7 @@ def main():
     ap.add_argument("--top-p", type=float, default=0.95)
     ap.add_argument("--claims", default="")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--ids", default="", help="file with one item id per line")
     ap.add_argument("--template-kwargs", default="{}", help='JSON, e.g. {"reasoning_effort": "medium"}')
     ap.add_argument("--system", default="", help="optional system message (prompt-baseline arm)")
     ap.add_argument("--ablate", default="", help="npz with dirs [L, d]; orthogonalise residual writers against one direction")
@@ -88,6 +61,9 @@ def main():
     if args.claims:
         keep = set(args.claims.split(","))
         items = [r for r in items if r["claim"] in keep]
+    if args.ids:
+        keep_ids = {line.strip() for line in open(args.ids) if line.strip()}
+        items = [r for r in items if r["id"] in keep_ids]
     items = items[args.shard::args.nshards]
     if args.limit:
         items = items[:args.limit]
@@ -100,7 +76,9 @@ def main():
         if args.ablate_random_seed >= 0:
             v = np.random.default_rng(args.ablate_random_seed).standard_normal(v.shape).astype(np.float32)
         v /= np.linalg.norm(v)
-        report = llm.apply_model(lambda m: orthogonalize(m, v))
+        import functools
+        from ablate import orthogonalize
+        report = llm.apply_model(functools.partial(orthogonalize, v=v.tolist()))
         print(f"ablation applied: {report}", flush=True)
     sp = SamplingParams(temperature=args.temperature, top_p=args.top_p, max_tokens=args.max_tokens,
                         seed=0, skip_special_tokens=False)
