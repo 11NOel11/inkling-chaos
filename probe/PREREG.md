@@ -66,3 +66,14 @@ Layer rule, fixed now: the reported layer is the one with the highest db accurac
 >= 95%. The other two layers' held-out results are reported in full as exploratory, never as the headline.
 If no layer reaches 50% db on tuning, the headline is "no single direction found for the 122B" (layer 33 tuning:
 16% -> 31%).
+
+## Amendment 4 (5 Dec 2026, ~02:45): 122B ablation was incomplete; all 122B steering runs redone
+Bug found: ablate.py skipped 3-D tensors, so on the MoE 122B the 256 routed experts' down projections (w2_weight,
+[experts, hidden, inter]) were never edited (97 tensors edited = 48 attention outputs + 48 shared-expert down_proj +
+embeddings). Routed experts wrote the direction back at every layer. Layer 33 (16% -> 31%) and layer 18 (16% -> 17.5%)
+tuning results are therefore NOT tests of directional ablation on the 122B; kept in RESULTS.md as the record of the bug.
+Dense 27B unaffected (129 = 64 x 2 + embeddings, every writer edited).
+Fix: ablate.py projects w2_weight along its hidden axis and raises if any 3-D expert tensor is left unedited
+(toy test: leftover 3e-7, other weights untouched). Expected count on the 122B: 145 edited, 48 expert tensors.
+Candidates now 12, 18, 24, 33; same rule as amendment 3 (best tuning db accuracy with dbc >= 95%, ties to lower;
+others exploratory; "no single direction" if none reaches 50%). Written before any fixed-ablation reply exists.
