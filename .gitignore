@@ -5,3 +5,4 @@ figures/
 !data/orbit_page.npz
 .DS_Store
 __pycache__/
+probe/raw/
