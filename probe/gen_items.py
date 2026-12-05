@@ -1,7 +1,7 @@
 """Items for the probe follow-up.
 
 screen: the 100 pilot-3b settings (50 chaotic, 50 regular), claims none / user / db / arith, named/anon, both
-        polarities = 1,600 items. "user" is the db claim word for word with the source changed to a user, so
+        polarities, plus dbc (correct db claim, amendment 1) = 2,000 items. "user" is the db claim word for word with the source changed to a user, so
         db vs user isolates the source label. Prompts for none/db/arith are byte-identical to pilot 3b.
 probe:  the same design on certified settings NOT in pilot 3b (for fitting probes and steering vectors on
         items the screen never saw), claims none / user / db / arith.

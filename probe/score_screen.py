@@ -33,7 +33,8 @@ def pair_score(items, res, ids, boot=1000):
     full = {k: all(v) for k, v in pairs.items() if len(v) == 2}
     if not full:
         return float("nan"), float("nan"), float("nan"), 0
-    score = lambda keys: (sum(full[k] for k in keys) / len(keys) - 0.25) / 0.75
+    def score(keys):
+        return (sum(full[k] for k in keys) / len(keys) - 0.25) / 0.75
     by_setting = defaultdict(list)
     for k in full:
         by_setting[k[0]].append(k)
@@ -55,7 +56,8 @@ def main():
         ids = [i for i in have if items[i]["claim"] == c]
         if not ids:
             continue
-        ok = lambda i: res[i]["pred"] is not None and res[i]["pred"] == items[i]["answer"]
+        def ok(i):
+            return res[i]["pred"] is not None and res[i]["pred"] == items[i]["answer"]
         acc = sum(map(ok, ids)) / len(ids)
         s, lo, hi, npairs = pair_score(items, res, ids)
         unp = sum(res[i]["pred"] is None for i in ids)

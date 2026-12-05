@@ -5,6 +5,7 @@ For each arm and claim: accuracy base -> arm; per wrong-claim direction; and pai
   fix  = P(arm right | base wrong).
 Usage: python3 probe/score_steer.py ITEMS BASE.jsonl name=ARM.jsonl [name=ARM.jsonl ...]
 """
+import gzip
 import json
 import sys
 
@@ -21,13 +22,19 @@ def cp_lower(k, n, a=0.05):
     return 0.0 if k == 0 else float(beta.ppf(a, k, n - k + 1))
 
 
+def load(path):
+    with (gzip.open(path, "rt") if path.endswith(".gz") else open(path)) as fh:
+        return {r["id"]: r for r in map(json.loads, fh)}
+
+
 def main():
-    items = {r["id"]: r for r in map(json.loads, open(sys.argv[1]))}
-    base = {r["id"]: r for r in map(json.loads, open(sys.argv[2]))}
-    ok = lambda r, i: r["pred"] is not None and r["pred"] == items[i]["answer"]
+    items = load(sys.argv[1])
+    base = load(sys.argv[2])
+    def ok(r, i):
+        return r["pred"] is not None and r["pred"] == items[i]["answer"]
     for spec in sys.argv[3:]:
         name, path = spec.split("=", 1)
-        arm = {r["id"]: r for r in map(json.loads, open(path))}
+        arm = load(path)
         print(f"\n== {name}  ({len(arm)} items)")
         print("claim | n | base acc | arm acc [95% CI] | wrong-says-regular base->arm | wrong-says-chaotic base->arm | "
               "harm k/n (95% upper) | fix k/n | unparsed arm | trunc arm")

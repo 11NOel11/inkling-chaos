@@ -73,6 +73,7 @@ lines += [
     '| `data/` | every question set, every reply with full reasoning, RL metrics |',
     '| `code/` | item generators, eval runners, RL script, scoring |',
     '| `docs/` | the writeup |',
+    '| `probe/` | follow-up on open models: probe, weight edit, controls ([probe/README.md](probe/README.md)) |',
     '',
     'Numbers, predictions and disclosures: [DETAILS.md](DETAILS.md).',
     '',

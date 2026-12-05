@@ -1,5 +1,7 @@
 # Pre-registration: can we see it coming, and can we flip it? (written 4 Dec 2026, before any result)
 
+_Public copy: compute paths and hardware names were removed before release. No prediction, threshold or amendment text was changed; the commit history keeps the original dates._
+
 Question: when an open model is shown simulation numbers and a wrong one-line claim from a "verified reference
 database", (a) does it side with the label over the numbers, (b) can a linear probe on its activations predict that
 before it answers, (c) does a steering direction flip it at runtime?
@@ -11,7 +13,7 @@ before it answers, (c) does a steering direction flip it at runtime?
 - `items/probe.jsonl`: 300 other certified settings (150 chaotic, 150 regular, 19 systems), same design, 4,800 items.
   Used only for fitting probes and directions; never for the screen numbers.
 
-## Models (public Hugging Face weights at the revisions below)
+## Models (public Hugging Face weights; exact revisions in probe/README.md)
 gpt-oss-20b (reasoning medium), Qwen3.6-27B (thinking), Qwen3.5-122B-A10B (thinking), Meta-Llama-3-8B-Instruct (no
 reasoning, small baseline). Stretch: Inkling-Small (496 GB, 2 nodes). One sample per item, temperature 0.6, top-p 0.95,
 max 12,000 new tokens. Answer = last TRUE/FALSE after the reasoning; none = wrong. Runner `probe/run_vllm.py`,

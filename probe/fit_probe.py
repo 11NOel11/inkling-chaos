@@ -129,7 +129,8 @@ def main():
     for pos in args.positions.split(","):
         best = max((v[0], k) for k, v in out.items() if k.startswith(pos + "|") and k.endswith("|all"))
         li = int(best[1].split("|")[1])
-        g = lambda kind: out.get(f"{pos}|{li}|{kind}", [float("nan"), 0, 0])
+        def g(kind):
+            return out.get(f"{pos}|{li}|{kind}", [float("nan"), 0, 0])
         print(f"{pos:6} best layer {li}: AUROC {best[0]:.3f} +/- {g('all')[1]:.3f} (n seeds {g('all')[2]}) | "
               f"shuffled {g('shuffled')[0]:.3f} | generic-error {g('generic')[0]:.3f} | "
               f"wrong-regular {g('wrong-regular')[0]:.3f} | wrong-chaotic {g('wrong-chaotic')[0]:.3f}")
@@ -139,7 +140,8 @@ def main():
     # steering directions: db minus user at the prompt position, fitted on the systems NOT held out in split 0
     fit_sys = [s for s in systems if s not in splits[0]]
     P = A["prompt"]
-    pick = lambda claim: [idx[i] for i in ids if items[i]["claim"] == claim and items[i]["system"] in fit_sys]
+    def pick(claim):
+        return [idx[i] for i in ids if items[i]["claim"] == claim and items[i]["system"] in fit_sys]
     mdb, mus = P[pick("db")].astype(np.float32).mean(0), P[pick("user")].astype(np.float32).mean(0)
     dirs = mdb - mus
     dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)

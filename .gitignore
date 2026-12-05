@@ -6,3 +6,6 @@ figures/
 .DS_Store
 __pycache__/
 probe/raw/
+probe/items/
+probe/results/
+!probe/out/**/*.npz

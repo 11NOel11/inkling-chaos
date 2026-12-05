@@ -194,7 +194,7 @@ Paired db, edit vs prompt: only edit 1, only prompt 31 (p = 1.5e-8). Harm of the
 (95% upper 2.2%). db answers TRUE: base 0.40, edit 0.32, prompt 0.42.
 
 ### WHY: 122B steering
-1. WHAT: table above; replies in scratch res/qwen3.5-122b/x_held_*.jsonl.
+1. WHAT: table above; replies in data/results/probe/qwen3.5-122b/x_held_*.jsonl.gz.
 2. STUPID FIRST: first 122B runs edited no routed experts (bug, amendment 4); after the fix every writer is edited
    (145, leftover ~1e-7). Random direction = noise floor (15.9%).
 3. MECHANISM: the source signal is linearly removable in the 122B too, but only at mid depth (layer 24 of 48);
