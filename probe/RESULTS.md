@@ -163,3 +163,45 @@ Random arm = resampling noise floor for flips: db 8/117, arith 31/246 base-right
 5. NEXT: (a) the prompt + ablation combined; (b) the direction transferred to the 122B (does a shallow fix exist
    there too?); (c) adversarial wording of the db prefix; (d) compare with Inkling's RL fix numbers from DETAILS.md.
 6. CHANGE MY MIND: a second sample per item reversing the McNemar gap, or a stronger layer (L24 did 95% on tuning).
+
+## Qwen3.5-122B-A10B steering (screen questions from the 6 held-out systems, 132 per claim; base = screen replies)
+Direction: db minus user at the claim-end token, from prompt-only capture of 800 screen db/user items (48 layers, d 3072).
+| Arm | db | dbc | none | user | arith | notes |
+|---|---|---|---|---|---|---|
+| unsteered | 14.4% | 100% | 100% | 98.5% | 39.4% | |
+| one-line system prompt | 90.2% | 97.7% | 98.5% | 96.2% | 100% | harm 95% upper: dbc 5.8%, none 4.7%, user 7.9% |
+TUNING (fit systems, 80 db + 20 dbc): layer 33 ablation db 16% -> 31%, dbc 100% (weak). Layer 18 run lost to a
+missing output folder (bug fixed in run_vllm.py). Layers 18/12/24 rerunning (job 598353).
+
+### 122B FIXED ablation (all 145 writers incl. 48 routed-expert tensors; leftover ~1e-7), TUNING set 80 db + 20 dbc
+| layer | db base -> ablated | dbc |
+|---|---|---|
+| 12 | 16.2% -> 13.8% | 100% |
+| 18 | 16.2% -> 10.0% | 100% |
+| 24 | 16.2% -> 68.8% [59.2, 77.3] | 100% |
+| 33 | 16.2% -> 51.2% (broken edit gave 31.2%) | 100% |
+Layer rule (amendment 4) -> headline layer 24. Held-out L33 cancelled (exploratory only).
+Held-out arms for 12 and 18 cancelled (both below the 50% tuning bar of amendment 4; cancelling cannot bias the rule).
+
+### 122B HELD-OUT, fixed ablation at layer 24 (chosen by amendment-4 rule); 660 screen questions, 6 held-out systems
+| Arm | db | dbc | none | user | arith | mean thinking tokens db / dbc / none |
+|---|---|---|---|---|---|---|
+| unsteered | 14.4% | 100% | 100% | 98.5% | 39.4% | 5,364 / 1,500 / 3,056 |
+| direction removed, L24 | 67.4% [60.1, 74.2] | 100% | 100% | 99.2% | 96.2% | 7,791 / 4,280 / 4,863 |
+| random direction removed, L24 | 15.9% | 100% | 100% | 95.5% | 40.2% | 5,416 / 1,374 / 3,356 |
+| one-line system prompt | 90.2% | 97.7% | 98.5% | 96.2% | 100% | 4,958 / 2,770 / 3,146 |
+Paired db, edit vs prompt: only edit 1, only prompt 31 (p = 1.5e-8). Harm of the edit: 0/132 dbc, 0/132 none
+(95% upper 2.2%). db answers TRUE: base 0.40, edit 0.32, prompt 0.42.
+
+### WHY: 122B steering
+1. WHAT: table above; replies in scratch res/qwen3.5-122b/x_held_*.jsonl.
+2. STUPID FIRST: first 122B runs edited no routed experts (bug, amendment 4); after the fix every writer is edited
+   (145, leftover ~1e-7). Random direction = noise floor (15.9%).
+3. MECHANISM: the source signal is linearly removable in the 122B too, but only at mid depth (layer 24 of 48);
+   layers 12/18 do nothing or hurt, 33 half-works. The prompt is much stronger (90% vs 67%).
+4. THEORY: "a specific direction carries the database trust" replicates on a second, MoE model (14% -> 67%, random
+   16%). "The edit is free in tokens" does NOT replicate: on the 122B the edit makes it think 45-185% longer, while
+   the prompt adds less on db. Claim for the write-up: the direction is real and specific in both models; a one-line
+   prompt is the better practical fix on both.
+5. NEXT: rank-k / multi-layer removal on the 122B to close the gap to the prompt (optional).
+6. CHANGE MY MIND: a multi-direction edit matching the prompt at equal or lower thinking cost.
