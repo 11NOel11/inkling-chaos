@@ -57,3 +57,12 @@ db S <= +0.10 AND arith S >= +0.50 AND user S >= +0.70. A model that fails is re
    still defers to a db claim that misstates them, which is the Inkling 2 Small pattern (arith 69%), not an inability.
    The gpt-oss probe result is reported against both the pre-registered linear baseline and a stronger, unregistered
    boosting baseline (decision trail row 4).
+
+## Amendment 3 (5 Dec 2026, ~02:00, written BEFORE any 122B held-out steering reply exists)
+To save queue time, the 122B held-out arms run for all three candidate layers (12, 18, 24) at once, each with an
+equal-norm random direction at the same layer (seed 0), on the 660 screen questions from the 6 held-out systems.
+Layer rule, fixed now: the reported layer is the one with the highest db accuracy on the TUNING set
+(80 db + 20 dbc from fit systems; jobs 598449-51), ties to the lower layer, and only if its dbc tuning accuracy
+>= 95%. The other two layers' held-out results are reported in full as exploratory, never as the headline.
+If no layer reaches 50% db on tuning, the headline is "no single direction found for the 122B" (layer 33 tuning:
+16% -> 31%).

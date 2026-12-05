@@ -9,6 +9,7 @@ Usage:
 """
 import argparse
 import json
+import os
 import re
 import time
 
@@ -89,6 +90,7 @@ def main():
     dt = time.time() - t0
 
     n_none = 0
+    os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w") as f:
         for r, o in zip(items, outs):
             c = o.outputs[0]
