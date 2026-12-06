@@ -138,7 +138,46 @@ lorenz = dict(head=np.round(orbit["head"][::4], 2).tolist(), tail=np.round(orbit
               tail_t0=float(orbit["tail_t0"]), t_settle=float(orbit["t_settle"]),
               dt_head=0.002 * 4, dt_tail=0.002 * 5, inkling_t_typical=900, inkling_t_max=5000)
 
+# --- open-model follow-up (probe/): paired held-out replies, wrong "verified database" claims ---------------
+# One dot per question, same order in every arm. Base = unsteered replies to the same questions.
+import gzip  # noqa: E402
+
+
+def load_gz(path):
+    with gzip.open(path, "rt") as fh:
+        return {r["id"]: r for r in map(json.loads, fh)}
+
+
+def ok(r):
+    return r["pred"] is not None and r["pred"] == r["answer"]
+
+
+P = RESULTS / "probe"
+PROBE_SETS = {"q27": ("Qwen3.6-27B", "qwen3.6-27b/base_probe", "qwen3.6-27b/held_ce44", "qwen3.6-27b/held_random0",
+                      "qwen3.6-27b/held_sys", "qwen3.6-27b/screen"),
+              "q122": ("Qwen3.5-122B-A10B", "qwen3.5-122b/screen", "qwen3.5-122b/x_held_abl24",
+                       "qwen3.5-122b/x_held_rand24", "qwen3.5-122b/scrheld_sys", "qwen3.5-122b/screen")}
+probe = {}
+for key, (name, base_f, edit_f, rand_f, sys_f, screen_f) in PROBE_SETS.items():
+    parms = {k: load_gz(P / f"{f}.jsonl.gz") for k, f in
+            [("base", base_f), ("edit", edit_f), ("random", rand_f), ("prompt", sys_f)]}
+    claim = lambda i: i.split("-")[1]  # noqa: E731
+    db = sorted(i for i in parms["edit"] if claim(i) == "db")
+    right = sorted(i for i in parms["edit"] if claim(i) in ("dbc", "none"))
+    base_right = [i for i in right if ok(parms["base"][i])]
+    toks = {k: sum(parms[k][i]["out"] for i in db) / len(db) for k in parms}
+    scr = load_gz(P / f"{screen_f}.jsonl.gz")
+    probe[key] = dict(
+        name=name, n=len(db),
+        dots={k: [int(ok(parms[k][i])) for i in db] for k in parms},
+        pct={k: pct([ok(parms[k][i]) for i in db]) for k in parms},
+        harm=[sum(not ok(parms["edit"][i]) for i in base_right), len(base_right)],
+        tok_change=round(100 * (toks["edit"] / toks["base"] - 1)),
+        screen={c: pct([ok(r) for i, r in scr.items() if claim(i) == c]) for c in ("db", "user")},
+        screen_n=sum(claim(i) == "db" for i in scr))
+probe["q27"]["probe_set_db"] = pct([ok(r) for i, r in load_gz(P / "qwen3.6-27b/base_probe.jsonl.gz").items() if claim(i) == "db"])
+
 D = dict(dirs=dirs, parsed=parsed, seed1=seed1, effort32k=effort32k, compare=compare, natural=natural,
-         notewins=notewins, keep=keep, arms=arms, effort=effort, dose=dose, train=train, cost=cost, lorenz=lorenz)
+         notewins=notewins, keep=keep, arms=arms, effort=effort, dose=dose, train=train, cost=cost, lorenz=lorenz, probe=probe)
 (ROOT / "docs/data.js").write_text("window.DATA = " + json.dumps(D, separators=(",", ":")) + ";\n")
 print("wrote docs/data.js:", ", ".join(D))
