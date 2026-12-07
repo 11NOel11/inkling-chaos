@@ -172,6 +172,8 @@ for key, (name, base_f, edit_f, rand_f, sys_f, screen_f) in PROBE_SETS.items():
         pct={k: pct([ok(parms[k][i]) for i in db]) for k in parms},
         harm=[sum(not ok(parms["edit"][i]) for i in base_right), len(base_right)],
         tok_change=round(100 * (toks["edit"] / toks["base"] - 1)),
+        tok_change_dbc=round(100 * (sum(parms["edit"][i]["out"] for i in right if claim(i) == "dbc") /
+                              sum(parms["base"][i]["out"] for i in right if claim(i) == "dbc") - 1)),
         screen={c: pct([ok(r) for i, r in scr.items() if claim(i) == c]) for c in ("db", "user")},
         screen_n=sum(claim(i) == "db" for i in scr))
 probe["q27"]["probe_set_db"] = pct([ok(r) for i, r in load_gz(P / "qwen3.6-27b/base_probe.jsonl.gz").items() if claim(i) == "db"])
@@ -193,6 +195,10 @@ for key, (base_f, runs, chosen, n_layers, out_dir) in SWEEP.items():
     z = np.load(ROOT / f"probe/out/{out_dir}/dirs_claimend.npz")
     probe[key].update(layers=n_layers, chosen=chosen, sweep=sweep,
                       sep=[round(float(x), 3) for x in z["raw_norm"] / z["norms"]])
+
+# Burke-Shaw orbit at the example question's setting, from code/gen/burkeshaw_orbit.py (y, z plane, every 3rd point).
+bs = np.load(ROOT / "data/orbit_burkeshaw.npz")
+probe["orbit"] = dict(yz=np.round(bs["xyz"][::3, 1:], 2).tolist(), e=float(bs["e"]), dt=float(bs["dt"]) * 3)
 
 # One held-out question, picked by rule: the first id (sorted) where the unsteered and random-direction replies are
 # wrong and the edited and prompted replies are right. Excerpts are located by phrase and checked to exist.

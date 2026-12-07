@@ -3,6 +3,7 @@ figures/
 .venv/
 *.npz
 !data/orbit_page.npz
+!data/orbit_burkeshaw.npz
 .DS_Store
 __pycache__/
 probe/raw/
