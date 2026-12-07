@@ -140,7 +140,6 @@ lorenz = dict(head=np.round(orbit["head"][::4], 2).tolist(), tail=np.round(orbit
 
 # --- open-model follow-up (probe/): paired held-out replies, wrong "verified database" claims ---------------
 # One dot per question, same order in every arm. Base = unsteered replies to the same questions.
-import gzip  # noqa: E402
 
 
 def load_gz(path):
