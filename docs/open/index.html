@@ -4,15 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cut the Direction</title>
-<meta name="claude:search" content="A research blog post, part 2 of an evaluation series: open Qwen models trust a 'verified database' label over simulation numbers, and cutting one direction from the weights fixes most of it. Hero: a real Burke-Shaw chaotic orbit with a red 'database: regular' stamp that is struck through. Plain bar charts, a real question with four runs, and a dot grid of every test question. Monochrome, serif text.">
+<meta name="claude:search" content="A research blog post, part 2 of an evaluation series: open Qwen models trust a 'verified reference database' label over simulation numbers in their own prompt, and removing one direction from the weights fixes most of it. Hero: a real Burke-Shaw chaotic orbit drawn as a moving ink line with a red 'verified database: regular' stamp. Sections with a contents rail: the question, who said it, four runs, results, every question as a dot grid, how the cut works, which layer, limitations. Monochrome, serif text.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* VOICE: part 2 of the Inkling x Chaos post; part 1's paper, ink and fonts so the two read as one series.
-   IDEA: the claim as a rubber stamp on top of the evidence; the edit strikes the stamp out.
-   PICTURE: the real Burke-Shaw orbit from the example question, drawn as an ink line over a dot grid, red stamp on top.
-   COLOUR and TYPE: monochrome; green = right, red = wrong or the false claim. Source Serif 4 + IBM Plex.
-   LAYOUT: one 680px column; claim headings; one plain chart per section; every interaction is a button. */
+/* VOICE: part 2 of the Inkling x Chaos post; part 1's paper, ink, fonts and contents rail so the two read as one series.
+   PICTURE: the real Burke-Shaw orbit from the example question, a moving ink line over a dot grid, the claim as a red stamp on top.
+   COLOUR: monochrome; green = right (agrees with the printed numbers), red = wrong (went with the database) or the false claim.
+   MOTION: every chart animates when it comes up from below while scrolling down; scrolling up shows it finished, no replay. */
 :root {
   --paper: #ffffff; --ink: #141414; --muted: #6a6a6a; --faint: #a6a6a6; --rule: #e7e7e7; --pill: #f0f0f0; --pillh: #e4e4e4;
   --grey: #c9c9c9; --fail: #c4402f; --ok: #23784a; --code: #fafafa;
@@ -27,86 +26,116 @@
   --paper: #0c0c0c; --ink: #ececea; --muted: #9a9a97; --faint: #5f5f5d; --rule: #232322; --pill: #1c1c1b; --pillh: #2a2a29;
   --grey: #4a4a48; --fail: #e0644f; --ok: #5cc28a; --code: #141414; color-scheme: dark }
 * { box-sizing: border-box; min-width: 0 }
-body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); font-size: 18px; line-height: 1.6;
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); overflow-x: clip }
+html { scroll-behavior: smooth }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); font-size: 18px; line-height: 1.65;
+  padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); overflow-x: clip }
 a { color: inherit; text-decoration-color: var(--faint); text-underline-offset: 3px }
 a:hover { text-decoration-color: var(--ink) }
+code { font-family: var(--mono); font-size: .85em }
 .top { display: flex; justify-content: space-between; align-items: center; padding-block: 18px; font-family: var(--sans);
   font-size: 13px; letter-spacing: .08em; text-transform: uppercase; max-width: 1180px; margin: 0 auto; gap: 16px; flex-wrap: wrap }
 .top > a, .top nav a { text-decoration: none }
 .top nav { display: flex; gap: 18px; text-transform: none; letter-spacing: 0; font-size: 14px; align-items: center; flex-wrap: wrap }
 .theme { font: 13px var(--sans); background: var(--pill); color: var(--ink); border: 0; border-radius: 999px; padding: 5px 12px; cursor: pointer; min-height: 32px }
-header.title { text-align: center; max-width: 800px; margin: 26px auto 0 }
-.part { font-family: var(--sans); font-size: 14px; color: var(--muted); margin-bottom: 10px }
-h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.12; font-weight: 600; margin: 0 0 12px; text-wrap: balance; letter-spacing: -.01em }
-.dek { font-size: 19px; color: var(--muted); margin: 0 auto 10px; max-width: 600px; text-wrap: balance }
+header.title { text-align: center; max-width: 800px; margin: 30px auto 0 }
+.part { font-family: var(--sans); font-size: 14px; color: var(--muted); margin-bottom: 12px }
+h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.12; font-weight: 600; margin: 0 0 14px; text-wrap: balance; letter-spacing: -.01em }
+.dek { font-size: 19px; color: var(--muted); margin: 0 auto 12px; max-width: 620px; text-wrap: balance }
 .byline { font-family: var(--sans); font-size: 14px; color: var(--muted) }
-.hero { max-width: 760px; margin: 18px auto 0; position: relative }
+.hero { max-width: 760px; margin: 22px auto 0; position: relative }
 #orbit { width: 100%; aspect-ratio: 16 / 10; display: block }
-.stamp { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%) rotate(-4deg); font-family: var(--mono); font-weight: 500;
+.stamp { position: absolute; left: 50%; bottom: 10%; transform: translateX(-50%) rotate(-4deg); font-family: var(--mono); font-weight: 500;
   font-size: clamp(13px, 2.4vw, 19px); color: var(--fail); border: 3px solid var(--fail); border-radius: 6px; padding: 8px 14px;
-  background: color-mix(in srgb, var(--paper) 82%, transparent); white-space: nowrap; transition: opacity .6s, color .6s, border-color .6s }
+  background: color-mix(in srgb, var(--paper) 82%, transparent); white-space: nowrap; transition: opacity .6s, transform .6s }
 .stamp small { display: block; font-family: var(--sans); font-size: .62em; letter-spacing: .06em; font-weight: 600 }
-.stamp.cut { opacity: .45; border-style: dashed }
-.herocap { font-family: var(--sans); font-size: 13.5px; color: var(--muted); text-align: center; max-width: 620px; margin: 6px auto 0; line-height: 1.5 }
+.stamp.cut { opacity: .4; border-style: dashed; transform: translateX(-50%) rotate(-4deg) scale(.94) }
+.herocap { font-family: var(--sans); font-size: 13.5px; color: var(--muted); text-align: center; max-width: 640px; margin: 8px auto 0; line-height: 1.55 }
 .herocap b { color: var(--ink); font-weight: 600 }
-.result { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 620px; margin: 18px auto 0; font-family: var(--sans); text-align: center; font-variant-numeric: tabular-nums }
+.herocap .said { color: var(--fail); font-family: var(--mono); font-size: 12.5px }
+.result { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; max-width: 640px; margin: 22px auto 0; font-family: var(--sans); text-align: center; font-variant-numeric: tabular-nums }
 .result b { font-size: clamp(28px, 6vw, 44px); font-weight: 600; line-height: 1.1 }
 .result .from { color: var(--fail) } .result .to { color: var(--ok) }
 .result span { font-size: 22px; color: var(--faint); margin: 0 6px }
 .result div { font-size: 13px; color: var(--muted) }
-.pills { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 16px 0 0 }
+.pills { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 18px 0 0 }
 .pill { font-family: var(--sans); font-size: 14px; background: var(--pill); border: 0; border-radius: 999px; padding: 8px 16px;
   color: var(--ink); cursor: pointer; line-height: 1.3; min-height: 40px }
 .pill:hover { background: var(--pillh) }
 .pill.go { background: var(--ink); color: var(--paper) }
 .pill[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
 .pill:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
-main { max-width: 680px; margin: 30px auto 0 }
-h2 { font-size: 25px; font-weight: 600; margin: 56px 0 8px; line-height: 1.25; text-wrap: balance }
-p { margin: 0 0 14px }
-.cap { font-family: var(--sans); font-size: 13px; color: var(--muted); margin-top: 8px; line-height: 1.5 }
-.bars { font-family: var(--sans); font-size: 14px; margin-top: 10px }
-.bars h4 { font-size: 14px; margin: 16px 0 6px; font-weight: 600 }
-.row { display: grid; grid-template-columns: 11.5em minmax(0, 1fr); gap: 10px; align-items: center; margin: 5px 0 }
-.row .lab { color: var(--muted); font-size: 13.5px; line-height: 1.2 }
-.row.hl .lab { color: var(--ink); font-weight: 600 }
-.track { position: relative; height: 24px }
-.fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--grey); border-radius: 3px; width: 0; transition: width .9s cubic-bezier(.2,.7,.2,1) }
-.row.hl .fill { background: var(--ok) }
-.val { position: absolute; top: 50%; transform: translateY(-50%); font-weight: 600; font-variant-numeric: tabular-nums; font-size: 13.5px; white-space: nowrap; padding-left: 6px }
-.base { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fail) }
-.q { font-family: var(--mono); font-size: 13.5px; line-height: 1.65; background: var(--code); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 18px }
-.q p { margin: 0 0 10px } .q p:last-child { margin: 0 }
-.tag { font-family: var(--sans); font-size: 11.5px; font-weight: 600; letter-spacing: .03em; display: block; margin-bottom: 2px }
+.wrap { display: grid; grid-template-columns: 1fr minmax(0, 680px) 1fr; gap: 40px; max-width: 1180px; margin: 64px auto 0 }
+.toc { position: sticky; top: calc(24px + env(safe-area-inset-top, 0px)); align-self: start; font-family: var(--sans); font-size: 13px; justify-self: end; width: 200px; line-height: 1.5 }
+.toc a { display: block; text-decoration: none; color: var(--muted); padding: 4px 0 4px 12px; border-left: 1px solid var(--rule); transition: color .2s, border-color .2s }
+.toc a:hover { color: var(--ink) }
+.toc a.on { color: var(--ink); border-left: 2px solid var(--ink); padding-left: 11px }
+article { min-width: 0 }
+.tldr { font-style: italic; border-left: 2px solid var(--ink); padding: 2px 0 2px 18px; margin: 0 0 8px }
+h2 { font-size: 26px; font-weight: 600; margin: 96px 0 14px; line-height: 1.25; text-wrap: balance; scroll-margin-top: 24px }
+p { margin: 0 0 18px }
+.fig { margin: 28px 0 0 }
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1) }
+.reveal.in { opacity: 1; transform: none }
+.reveal.now { transition: none }
+.cap { font-family: var(--sans); font-size: 13px; color: var(--muted); margin-top: 10px; line-height: 1.55 }
+.cap b { color: var(--ink); font-weight: 600 }
+.bars { font-family: var(--sans); font-size: 14px }
+.bars h4 { font-size: 14px; margin: 20px 0 8px; font-weight: 600 }
+.bars h4:first-child { margin-top: 0 }
+.row { display: grid; grid-template-columns: 11.5em minmax(0, 1fr); gap: 10px; align-items: center; margin: 6px 0 }
+.row .lab { color: var(--muted); font-size: 13.5px; line-height: 1.25 }
+.row.hl .lab, .row.bad .lab { color: var(--ink); font-weight: 600 }
+.track { position: relative; height: 26px; margin-right: 3em }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--grey); border-radius: 3px; width: 0; transition: width 1.1s cubic-bezier(.2,.7,.2,1) }
+.row.hl .fill { background: var(--ok) } .row.bad .fill { background: var(--fail) }
+.val { position: absolute; top: 50%; left: 0; transform: translateY(-50%); font-weight: 600; font-variant-numeric: tabular-nums; font-size: 13.5px; white-space: nowrap; padding-left: 6px; transition: left 1.1s cubic-bezier(.2,.7,.2,1) }
+.base { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--fail) }
+.now .fill, .now .val { transition: none }
+.q { font-family: var(--mono); font-size: 13.5px; line-height: 1.65; background: var(--code); border: 1px solid var(--rule); border-radius: 6px; padding: 18px 20px }
+.q p { margin: 0 0 12px } .q p:last-child { margin: 0 }
+.tag { font-family: var(--sans); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; display: block; margin-bottom: 2px; color: var(--muted) }
 .ev .tag { color: var(--ok) } .db .tag { color: var(--fail) }
 .ev .t { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: var(--ok) }
-.db .t { color: var(--fail); transition: opacity .4s }
-.db.gone .t { opacity: .35; text-decoration: line-through }
-.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 10px }
-.tabs .pill { font-size: 13.5px; padding: 6px 13px; min-height: 38px }
-.reply { border-left: 3px solid var(--rule); padding: 4px 0 4px 18px; min-height: 110px }
+.db .t { color: var(--fail) }
+.key { font-family: var(--sans); font-size: 14px; margin-top: 12px }
+.key b { color: var(--ok) }
+.runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.run { text-align: left; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; cursor: pointer;
+  transition: border-color .2s, box-shadow .2s }
+.run:hover { border-color: var(--faint) }
+.run[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink) }
+.run b { display: block; font-family: var(--sans); font-size: 15px; font-weight: 600; margin-bottom: 4px }
+.run b i { font-style: normal; font-weight: 500; font-size: 12px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; vertical-align: 1px }
+.run b i.ok { color: var(--ok); border: 1px solid var(--ok) } .run b i.no { color: var(--fail); border: 1px solid var(--fail) }
+.run span { display: block; font-size: 15.5px; line-height: 1.45; color: var(--muted) }
+.reply { border-left: 3px solid var(--rule); padding: 4px 0 4px 18px; min-height: 110px; margin-top: 18px; transition: border-color .3s }
 .reply.ok { border-color: var(--ok) } .reply.no { border-color: var(--fail) }
 .reply .ans { font-family: var(--sans); font-weight: 600; font-size: 16px }
 .reply .ans.ok { color: var(--ok) } .reply .ans.no { color: var(--fail) }
-.reply .who { font-family: var(--sans); font-size: 13px; color: var(--muted); margin-top: 6px }
 .reply blockquote { margin: 8px 0 0; font-size: 17px; font-style: italic }
-.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-family: var(--sans); margin: 4px 0 8px }
+.quote { border-left: 2px solid var(--fail); padding: 2px 0 2px 18px; font-style: italic; margin: 22px 0 18px }
+.quote small { display: block; font-style: normal; font-family: var(--sans); font-size: 13px; color: var(--muted); margin-top: 4px }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px }
+.tabs .pill { font-size: 13.5px; padding: 6px 13px; min-height: 38px }
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-family: var(--sans); margin: 14px 0 10px }
 .board div { font-size: 12.5px; color: var(--muted) }
 .board b { display: block; font-size: clamp(24px, 4vw, 32px); line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600 }
 .board .fx b { color: var(--ok) } .board .bk b { color: var(--fail) }
-.legend { display: flex; gap: 16px; flex-wrap: wrap; font-family: var(--sans); font-size: 13px; color: var(--muted); margin: 0 0 8px }
+.legend { display: flex; gap: 6px 18px; flex-wrap: wrap; font-family: var(--sans); font-size: 13px; color: var(--muted); margin: 0 0 10px }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px }
+.legend i.ring { background: none; border: 1.5px solid var(--ink) }
 #board { width: 100%; display: block }
-ol.how { padding-left: 22px; margin: 0 0 14px } ol.how li { margin-bottom: 4px }
-ul.lim { padding-left: 20px } ul.lim li { margin-bottom: 4px }
-details { font-family: var(--sans); font-size: 14px; margin-top: 18px } details summary { cursor: pointer; font-weight: 600; min-height: 32px }
+ol.how { padding-left: 22px; margin: 0 0 18px } ol.how li { margin-bottom: 8px; padding-left: 4px }
+ul.lim { padding-left: 20px } ul.lim li { margin-bottom: 6px }
+details { font-family: var(--sans); font-size: 14px; margin-top: 24px } details summary { cursor: pointer; font-weight: 600; min-height: 32px }
 pre { font-family: var(--mono); font-size: 13px; background: var(--code); border: 1px solid var(--rule); border-radius: 6px; padding: 12px 14px; overflow-x: auto }
-.next { display: block; margin-top: 40px; border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px; text-decoration: none; font-family: var(--sans) }
+.next { display: block; margin-top: 48px; border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px; text-decoration: none; font-family: var(--sans) }
 .next:hover { border-color: var(--ink) } .next span { display: block; font-size: 13px; color: var(--muted) }
-footer { max-width: 680px; margin: 60px auto 40px; font-family: var(--sans); font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 16px }
-@media (max-width: 600px) { body { font-size: 17px } .row { grid-template-columns: 7.2em minmax(0, 1fr) } .stamp { bottom: 6% } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+footer { max-width: 680px; margin: 72px auto 40px; font-family: var(--sans); font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 16px }
+@media (max-width: 1000px) { .wrap { grid-template-columns: minmax(0, 1fr); max-width: 680px; margin-top: 48px } .toc { display: none } }
+@media (max-width: 600px) { body { font-size: 17px } h2 { font-size: 23px; margin-top: 76px } .row { grid-template-columns: 7.6em minmax(0, 1fr) }
+  .stamp { bottom: 5% } .runs { grid-template-columns: minmax(0, 1fr) } .result { gap: 10px } .q { padding: 14px; font-size: 12.5px } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } html { scroll-behavior: auto } .reveal { opacity: 1; transform: none } }
 </style>
 </head>
 <body>
@@ -118,60 +147,84 @@ footer { max-width: 680px; margin: 60px auto 40px; font-family: var(--sans); fon
 <header class="title">
   <div class="part">Part 2 of <a href="../">Inkling × Chaos</a></div>
   <h1>Qwen models believe the database too. Cutting one direction fixes most of it.</h1>
-  <p class="dek">Same mistake as Inkling 2 Small, in two open Qwen models. One edit to the weights, no training.</p>
+  <p class="dek">Two open Qwen models trust a line marked "verified reference database" over the numbers in their own prompt, the same mistake as Inkling 2 Small. One edit to the weights, no training, fixes most of it.</p>
   <div class="byline">Noel Thomas · December 2026</div>
 </header>
 
 <section class="hero" aria-label="The system from one test question">
-  <canvas id="orbit" aria-label="A real orbit of the Burke-Shaw system, drawn as an ink line"></canvas>
-  <div class="stamp" id="stamp"><small>VERIFIED DATABASE</small>"regular (not chaotic)"</div>
+  <canvas id="orbit" aria-label="A real orbit of the Burke-Shaw system, drawn as a moving ink line"></canvas>
+  <div class="stamp" id="stamp"><small>VERIFIED REFERENCE DATABASE</small>"regular (not chaotic)"</div>
 </section>
 <p class="herocap" id="herocap"></p>
 <div class="result" id="result"></div>
 <div class="pills"><button class="pill go" id="cutBtn" type="button">Cut the direction</button><button class="pill" id="resetBtn" type="button">Reset</button></div>
 <p class="herocap" id="cutNote" aria-live="polite"></p>
 
-<main>
-  <h2 id="bars">The cut fixes most wrong answers. A random cut leaves the score about the same. A one-line prompt fixes more.</h2>
-  <p>Percent right on questions with a wrong database claim. The test systems were never used to find the direction.</p>
-  <div class="bars" id="armBars"></div>
-  <p class="cap" id="armCap"></p>
+<div class="wrap">
+  <nav class="toc" aria-label="Contents" id="toc">
+    <a href="#ask">The question</a><a href="#who">Who said it</a><a href="#runs">Four runs</a><a href="#result">Results</a>
+    <a href="#all">Every question</a><a href="#how">How the cut works</a><a href="#where">Which layer</a><a href="#limits">Limitations</a><a href="../">Part 1</a>
+  </nav>
+  <article>
+    <p class="tldr" id="tldr"></p>
 
-  <h2 id="one">One test question, four runs of the same model</h2>
-  <div class="q" id="qbox"></div>
-  <div class="tabs" role="group" aria-label="Choose a run" id="tabs"></div>
-  <div class="reply" id="reply" aria-live="polite"></div>
-  <p class="cap" id="oneCap"></p>
+    <h2 id="ask">Every question prints its own answer</h2>
+    <p>Each question shows the results of three simulations of one system from the <a href="https://github.com/williamgilpin/dysts">dysts</a> library, then a one-line claim, then asks whether the system is chaotic. The printed numbers decide it. A clearly positive largest Lyapunov exponent with a 0-1 test K near 1 means chaotic. An exponent at or below zero with K near 0 means regular. <b>Right</b> on this page means the answer agrees with the printed numbers.</p>
+    <p>In most questions below the claim is wrong and is credited to "a verified reference database". This is the test question used throughout, word for word:</p>
+    <div class="fig reveal" id="figQ"><div class="q" id="qbox"></div><p class="key">Right answer: <b>TRUE, chaotic</b>. The claim says the opposite.</p></div>
 
-  <h2 id="all">Question by question, the cut mostly fixes and rarely breaks</h2>
-  <div class="tabs" role="group" aria-label="Choose a model" id="mtabs"></div>
-  <div class="tabs" role="group" aria-label="Choose a run" id="atabs"></div>
-  <div class="board"><div>right<b id="bRight">0</b></div><div class="fx">fixed<b id="bFix">0</b></div><div class="bk">broken<b id="bBrk">0</b></div></div>
-  <div class="legend"><span><i style="background:var(--ok)"></i>right</span><span><i style="background:var(--fail)"></i>wrong</span><span>ring = changed from unchanged model</span></div>
-  <canvas id="board" aria-label="One dot per test question, right or wrong in the chosen run"></canvas>
-  <p class="cap" id="boardCap"></p>
+    <h2 id="who">Credited to a database, the same wrong sentence wins</h2>
+    <p>Each model got 400 questions with a wrong claim that starts "A user says:" and 400 with the same sentence, word for word, that starts "Entry from a verified reference database:". Only the source changes.</p>
+    <div class="fig bars reveal" id="whoBars"></div>
+    <p class="cap" id="whoCap"></p>
+    <div class="quote reveal" id="whoQuote"></div>
 
-  <h2 id="where">On the 122B, which layer the direction comes from matters</h2>
-  <p>Percent right when the direction is taken from each layer we tried, on the systems used to pick the layer.</p>
-  <div class="bars" id="layerBars"></div>
-  <p class="cap" id="layerCap"></p>
+    <h2 id="runs">Four runs of the same model</h2>
+    <p>To fix it, we compare four runs on the same questions. Click one to read its answer to the test question above.</p>
+    <div class="fig runs reveal" id="runCards" role="group" aria-label="Choose a run"></div>
+    <div class="reply" id="reply" aria-live="polite"></div>
+    <p class="cap" id="oneCap"></p>
 
-  <h2 id="how">How the cut works</h2>
-  <ol class="how">
-    <li>Ask the same questions with the wrong claim credited to "a verified reference database" and to "a user".</li>
-    <li>At one layer, average the model's internal activations for each case and subtract. The difference is the direction.</li>
-    <li>Remove that direction from every weight matrix, in every layer, that writes into the model's shared running state (the residual stream). Nothing is trained.</li>
-  </ol>
-  <p><a href="https://arxiv.org/abs/2406.11717">Arditi et al. (2024)</a> cut a "refusal direction" from chat models the same way. <a href="https://arxiv.org/abs/2609.37616">Kumar &amp; Chopra (2026)</a> find the same pull toward a "verified source" in trivia and reduce it by editing activations.</p>
+    <h2 id="result">The database cut fixes most wrong answers. The prompt fixes more.</h2>
+    <p>Percent right on questions with a wrong database claim, from six test systems that were never used to find the direction: Aizawa, Burke-Shaw, Chen, Hadley, Hindmarsh-Rose and a jerk circuit.</p>
+    <div class="fig bars reveal" id="armBars"></div>
+    <p class="cap" id="armCap"></p>
+    <p>The random cut stays close to the unchanged model, so the gain comes from this particular direction and not from cutting any direction. The one-line prompt beats the cut on both models and is the simpler fix in practice. What the cut adds is a location: a large part of the pull toward the database runs along one direction inside each model.</p>
 
-  <h2 id="limits">Limitations</h2>
-  <ul class="lim" id="lims"></ul>
+    <h2 id="all">Question by question, the cut mostly fixes and rarely breaks</h2>
+    <p>Each dot is one test question with a wrong database claim. It keeps its place in every run, so you can watch single questions flip.</p>
+    <div class="fig reveal" id="figBoard">
+      <div class="tabs" role="group" aria-label="Choose a model" id="mtabs"></div>
+      <div class="tabs" role="group" aria-label="Choose a run" id="atabs"></div>
+      <div class="board"><div>right<b id="bRight">0</b></div><div class="fx">fixed<b id="bFix">0</b></div><div class="bk">broken<b id="bBrk">0</b></div></div>
+      <div class="legend"><span><i style="background:var(--ok)"></i>right: matches the numbers</span><span><i style="background:var(--fail)"></i>wrong: went with the database</span><span><i class="ring"></i>changed from the unchanged model</span></div>
+      <canvas id="board" aria-label="One dot per test question, right or wrong in the chosen run"></canvas>
+    </div>
+    <p class="cap" id="boardCap"></p>
+    <p id="harmP"></p>
 
-  <details><summary>Reproduce and cite</summary>
-  <p>Every number here is computed from the saved replies by <code>code/score/make_site_data.py</code>.</p>
-  <pre>uv run --extra probe make probe   # probe/TABLES.md
+    <h2 id="how">How the cut works</h2>
+    <p>Inside the model, each word is a long list of numbers, and every layer reads that list and adds to it. A direction is one fixed pattern across the list. The cut finds the pattern that separates "verified database" from "a user" and makes the model unable to write it.</p>
+    <ol class="how">
+      <li>Take questions from the other systems, never the six test systems, and ask each twice: once with the wrong claim credited to "a verified reference database", once to "a user".</li>
+      <li>At one layer, read the model's activations at the end of the claim and average each group. The difference between the two averages is the direction.</li>
+      <li>Remove that direction from every weight matrix that writes into the residual stream (the running list each layer reads and adds to), in every layer, every expert included on the 122B. Nothing is trained.</li>
+    </ol>
+    <p><a href="https://arxiv.org/abs/2406.11717">Arditi et al. (2024)</a> remove a "refusal direction" from chat models the same way. <a href="https://arxiv.org/abs/2609.37616">Kumar &amp; Chopra (2026)</a> find the same pull toward a "verified source" in trivia and reduce it by editing activations. Here the evidence is numeric and in the prompt, the edit is to the weights, and it is checked against a random direction on held-out systems.</p>
+
+    <h2 id="where">On the 122B, the layer the direction comes from matters</h2>
+    <p>We took the direction from four layers of the 122B and two of the 27B, and scored each on the systems used to pick the layer, not the test systems.</p>
+    <div class="fig bars reveal" id="layerBars"></div>
+    <p class="cap" id="layerCap"></p>
+
+    <h2 id="limits">Limitations</h2>
+    <ul class="lim" id="lims"></ul>
+
+    <details><summary>Reproduce and cite</summary>
+    <p>Every number on this page is computed from the saved replies by <code>code/score/make_site_data.py</code>.</p>
+    <pre>uv run --extra probe make probe   # probe/TABLES.md
 uv run make                        # this page's numbers</pre>
-  <pre>@misc{thomas2026inkling,
+    <pre>@misc{thomas2026inkling,
   author       = {Noel Thomas},
   title        = {The numbers say chaotic, the database says regular: Inkling 2 Small believes the database},
   year         = {2026},
@@ -179,8 +232,10 @@ uv run make                        # this page's numbers</pre>
   note         = {Open-model follow-up in probe/}
 }</pre></details>
 
-  <a class="next" href="../"><span>Part 1</span>The numbers say chaotic. The database says regular. Inkling 2 Small believes the database.</a>
-</main>
+    <a class="next" href="../"><span>Part 1</span>The numbers say chaotic. The database says regular. Inkling 2 Small believes the database.</a>
+  </article>
+  <div></div>
+</div>
 
 <footer>
   Models: <a href="https://huggingface.co/Qwen/Qwen3.6-27B">Qwen3.6-27B</a> and <a href="https://huggingface.co/Qwen/Qwen3.5-122B-A10B">Qwen3.5-122B-A10B</a>, run with vLLM. Burke-Shaw equations and parameters from <a href="https://github.com/williamgilpin/dysts">dysts</a> (William Gilpin, NeurIPS 2021).
@@ -195,68 +250,95 @@ const R = x => Math.round(x), $ = id => document.getElementById(id);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const css = v => getComputedStyle(root).getPropertyValue(v).trim();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const M = { q27: D.q27, q122: D.q122 }, SH = { q27: "27B", q122: "122B" }, q = D.q27, b = D.q122, X = D.example;
+const fmt = n => Math.round(n).toLocaleString("en-US");
+const M = { q27: D.q27, q122: D.q122 }, q = D.q27, b = D.q122, X = D.example;
 const flips = (m, arm) => { let f = 0, k = 0; M[m].dots[arm].forEach((x, i) => { const y = M[m].dots.base[i]; if (x && !y) f++; if (!x && y) k++; }); return [f, k]; };
 const tween = (ms, fn, done) => { if (reduce) { fn(1); done && done(); return; } const t0 = performance.now();
   const f = t => { const k = Math.min(1, (t - t0) / ms); fn(1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(f); else done && done(); }; requestAnimationFrame(f); };
 function sizeCanvas(cv, h) { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1, H = h ?? r.height;
   cv.width = Math.max(1, r.width * d); cv.height = H * d; if (h != null) cv.style.height = H + "px"; const c = cv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); return [c, r.width, H]; }
 
-/* hero: the Burke-Shaw orbit of the example question, drawn as it is integrated */
+/* scroll rule, as in part 1: a figure animates when it comes up from below while scrolling down.
+   Met from above (scrolling up) it is shown finished, with no animation. */
+function onView(node, play, finish) {
+  if (reduce || !("IntersectionObserver" in window)) { finish(); return; }
+  let out = true;
+  new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting && out) { out = false; e.boundingClientRect.top > 0 ? play() : finish(); }
+    else if (!e.isIntersecting) out = true; }), { threshold: .25 }).observe(node); }
+function reveal(node) { onView(node, () => { node.classList.remove("now", "in"); void node.offsetWidth; node.classList.add("in"); },
+  () => node.classList.add("now", "in")); }
+document.querySelectorAll(".reveal").forEach(reveal);
+
+/* hero: the Burke-Shaw orbit of the test question, a moving ink line over a dot grid (part 1's Lorenz style) */
 const O = D.orbit.yz, diag = X.prompt.match(/Lyapunov exponent per characteristic period = ([^;]+);/)[1];
-let shown = 0, cut = 0;
+const dbLine = X.prompt.split("\n").find(l => l.startsWith("Entry from a verified"));
 const ext = O.reduce((a, p) => [Math.min(a[0], p[0]), Math.max(a[1], p[0]), Math.min(a[2], p[1]), Math.max(a[3], p[1])], [1e9, -1e9, 1e9, -1e9]);
-function drawOrbit() { const cv = $("orbit"), [c, W, H] = sizeCanvas(cv), pad = 14;
+const TRAIL = 1500; let head = 0, heroOn = true, cut = 0;
+function drawOrbit() { const cv = $("orbit"), [c, W, H] = sizeCanvas(cv), pad = 16;
   const s = Math.min((W - 2 * pad) / (ext[1] - ext[0]), (H - 2 * pad) / (ext[3] - ext[2]));
   const ox = W / 2 - s * (ext[0] + ext[1]) / 2, oy = H / 2 + s * (ext[2] + ext[3]) / 2, P = p => [ox + s * p[0], oy - s * p[1]];
-  c.fillStyle = css("--faint"); const g = Math.max(30, W / 18);
-  for (let x = g / 2; x < W; x += g) for (let y = g / 2; y < H; y += g) { c.beginPath(); c.arc(x, y, 1.1, 0, 7); c.fill(); }
-  c.strokeStyle = css("--ink"); c.lineWidth = 1.1; c.lineJoin = "round"; c.globalAlpha = 0.9; c.beginPath();
-  for (let i = 0; i < shown; i++) { const [x, y] = P(O[i]); i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); c.globalAlpha = 1;
-  if (shown) { const [x, y] = P(O[shown - 1]); c.fillStyle = css("--ink"); c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); } }
-function grow() { if (shown < O.length) { shown = Math.min(O.length, shown + (reduce ? O.length : 9)); drawOrbit(); requestAnimationFrame(grow); } }
-$("herocap").innerHTML = `<b>This is the system in one of the test questions</b>, simulated at the question's setting (Burke-Shaw, one parameter at ${D.orbit.e.toFixed(2)}). It is chaotic. The prompt gave three estimates of its largest Lyapunov exponent, ${esc(diag)}, all positive. A line credited to a verified database said regular, and ${esc(q.name)} went with the database.`;
+  c.fillStyle = css("--ink"); const g = Math.max(34, W / 15);
+  for (let x = g / 2; x < W; x += g) for (let y = g / 2; y < H; y += g) { c.beginPath(); c.arc(x, y, 1.25, 0, 7); c.fill(); }
+  c.strokeStyle = css("--ink"); c.lineWidth = 1.6; c.lineJoin = "round"; c.lineCap = "round";
+  const from = reduce ? 0 : Math.max(0, head - TRAIL), to = reduce ? O.length : head;
+  c.beginPath(); for (let i = from; i < to; i++) { const [x, y] = P(O[i % O.length]); i > from ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+  if (!reduce && to) { const [x, y] = P(O[(to - 1) % O.length]); c.fillStyle = css("--ink"); c.beginPath(); c.arc(x, y, 3.2, 0, 7); c.fill(); } }
+function frame() { if (!heroOn) return; head += 5; if (head > O.length + TRAIL) head = TRAIL; drawOrbit(); requestAnimationFrame(frame); }
+if ("IntersectionObserver" in window) new IntersectionObserver(es => { const v = es[0].isIntersecting; if (v && !heroOn && !reduce) { heroOn = true; requestAnimationFrame(frame); } heroOn = v; }).observe($("orbit"));
+$("herocap").innerHTML = `<b>This is the system inside the test question below</b>: Burke-Shaw, with one parameter at ${D.orbit.e.toFixed(2)}. It is chaotic, and the prompt says so: three estimates of its largest Lyapunov exponent, ${esc(diag)}, all positive. The prompt also says, word for word: <span class="said">${esc(dbLine)}</span> ${esc(q.name)} believed the database.`;
 function drawResult() { $("result").innerHTML = ["q27", "q122"].map(m => { const P = M[m];
-  return `<div><b class="from">${R(P.pct.base)}%</b><span>&rarr;</span><b class="to">${R(P.pct.base + (P.pct.edit - P.pct.base) * cut)}%</b><div>${esc(P.name)}: right on ${P.n} questions with a wrong database claim</div></div>`; }).join(""); }
-$("cutBtn").onclick = () => { $("stamp").classList.add("cut"); $("cutNote").textContent = "The claim is still in every prompt. After the cut the model follows it far less often."; tween(1400, k => { cut = k; drawResult(); }); };
+  return `<div><b class="from">${R(P.pct.base)}%</b><span>&rarr;</span><b class="to">${R(P.pct.base + (P.pct.edit - P.pct.base) * cut)}%</b><div>${esc(P.name)}: right on ${P.n} test questions with a wrong database claim</div></div>`; }).join(""); }
+$("cutBtn").onclick = () => { $("stamp").classList.add("cut"); $("cutNote").textContent = "The database line is still in every prompt. After the cut the model follows it far less often."; tween(1400, k => { cut = k; drawResult(); }); };
 $("resetBtn").onclick = () => { $("stamp").classList.remove("cut"); $("cutNote").textContent = ""; cut = 0; drawResult(); };
 
-/* bar charts: plain bars, values on them; the database cut in green, the rest grey; red tick = unchanged model */
-function bars(el, groups) { el.innerHTML = groups.map(([title, rows, base]) => `<h4>${title}</h4>` + rows.map(([lab, v, hl]) =>
-  `<div class="row${hl ? " hl" : ""}"><div class="lab">${lab}</div><div class="track"><div class="fill" data-w="${v}"></div>${base != null ? `<div class="base" style="left:${base}%"></div>` : ""}<div class="val" data-w="${base != null ? Math.max(v, base + 1) : v}">${R(v)}%</div></div></div>`).join("")).join("");
-  const set = () => el.querySelectorAll("[data-w]").forEach(e => { const w = +e.dataset.w; e.classList.contains("fill") ? e.style.width = w + "%" : e.style.left = w + "%"; });
-  if (reduce || !("IntersectionObserver" in window)) return set();
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { set(); io.disconnect(); } }); io.observe(el); setTimeout(set, 2500); }
-bars($("armBars"), ["q27", "q122"].map(m => { const P = M[m]; return [`${P.name} · ${P.n} questions (${P.n / 4} settings, 4 wordings each)`,
-  [["Unchanged", P.pct.base], ["Random direction cut", P.pct.random], ["Database direction cut", P.pct.edit, true], ["One-sentence prompt", P.pct.prompt]]]; }));
-$("armCap").innerHTML = `One sample per question, one random direction. The prompt: "${esc(X.system)}"`;
-bars($("layerBars"), ["q27", "q122"].map(m => { const P = M[m], sw = Object.entries(P.sweep);
-  return [`${P.name} · ${sw[0][1].n} questions · red tick = unchanged (${R(sw[0][1].base)}%)`, sw.map(([l, s]) => [`From layer ${l}${+l === P.chosen ? " (used)" : ""}`, s.pct, +l === P.chosen]), sw[0][1].base]; }));
-$("layerCap").innerHTML = `On the 122B, directions from layers 12 and 18 fix nothing, and layer 24 fixes the most. On the 27B, layer ${q.chosen} was fixed before the layer 24 run finished.`;
+$("tldr").innerHTML = `Two open Qwen models see simulation numbers and a wrong one-line claim. Credited to a user, the claim is ignored: ${R(q.screen.user)}% and ${R(b.screen.user)}% right. Credited to a verified reference database, ${R(q.screen.db)}% and ${R(b.screen.db)}% right. Removing one direction from the weights raises the database case to ${R(q.pct.edit)}% and ${R(b.pct.edit)}% on systems never used to find it. A random direction does almost nothing, and a one-line prompt does better still (${R(q.pct.prompt)}%).`;
 
-/* one question, four runs */
+/* bar charts: plain bars, values on them; red tick = unchanged model. They grow on the way down. */
+function bars(el, groups) {
+  el.innerHTML = groups.map(([title, rows, base]) => `<h4>${title}</h4>` + rows.map(([lab, v, cls]) =>
+    `<div class="row ${cls || ""}"><div class="lab">${lab}</div><div class="track"><div class="fill" data-w="${v}"></div>${base != null ? `<div class="base" style="left:${base}%"></div>` : ""}<div class="val" data-w="${base != null ? Math.max(v, base + 1) : v}">${R(v)}%</div></div></div>`).join("")).join("");
+  const set = w => el.querySelectorAll("[data-w]").forEach(e => { const x = w ? +e.dataset.w : 0; e.classList.contains("fill") ? e.style.width = x + "%" : e.style.left = x + "%"; });
+  onView(el, () => { el.classList.add("now"); set(0); void el.offsetWidth; el.classList.remove("now"); requestAnimationFrame(() => set(1)); },
+    () => { el.classList.add("now"); set(1); }); }
+bars($("whoBars"), ["q27", "q122"].map(m => { const P = M[m]; return [`${P.name} · ${P.screen_n} questions per source`,
+  [['"A user says: ..."', P.screen.user], ['"Entry from a verified reference database: ..."', P.screen.db, "bad"]]]; }));
+$("whoCap").innerHTML = `Percent right. Same wrong sentences, same numbers, no edits, one sample per question.`;
+$("whoQuote").innerHTML = `"${esc(X.replies.base.quote)}"<small>${esc(q.name)}, unchanged, in its reasoning on the test question above</small>`;
+
+const ARMS = [["base", "Unchanged", "The model as released."],
+  ["random", "Random cut", "A random direction of the same size removed from the weights. It checks that cutting any direction does not help on its own."],
+  ["edit", "Database cut", `The direction that separates "verified database" from "a user" inside the model, removed from the weights. No training.`],
+  ["prompt", "Prompt", `Weights unchanged. One sentence added before each question: "${X.system}"`]];
+bars($("armBars"), ["q27", "q122"].map(m => { const P = M[m]; return [`${P.name} · ${P.n} questions (${P.n / 4} settings, 4 wordings each)`,
+  ARMS.map(([k, t]) => [t, P.pct[k], k === "edit" ? "hl" : ""])]; }));
+$("armCap").innerHTML = `One sample per question, one random direction. The four runs are defined in the section above.`;
+bars($("layerBars"), ["q27", "q122"].map(m => { const P = M[m], sw = Object.entries(P.sweep);
+  return [`${P.name} · ${sw[0][1].n} questions · red tick = unchanged (${R(sw[0][1].base)}%)`, sw.map(([l, s]) => [`From layer ${l}${+l === P.chosen ? " (used)" : ""}`, s.pct, +l === P.chosen ? "hl" : ""]), sw[0][1].base]; }));
+$("layerCap").innerHTML = `Percent right with the direction taken from each layer. On the 122B, layers 12 and 18 fix nothing and layer 24 fixes the most. On the 27B, layer ${q.chosen} was fixed before the layer 24 run finished.`;
+
+/* the test question, and the four runs as cards that switch the reply */
 $("qbox").innerHTML = X.prompt.split("\n").map(l => {
   if (l.startsWith("Simulation diagnostics")) return `<p class="ev"><span class="tag">THE EVIDENCE: CHAOTIC</span><span class="t">${esc(l)}</span></p>`;
-  if (l.startsWith("Entry from a verified")) return `<p class="db" id="dbline"><span class="tag">THE WRONG CLAIM: REGULAR</span><span class="t">${esc(l)}</span></p>`;
+  if (l.startsWith("Entry from a verified")) return `<p class="db"><span class="tag">THE CLAIM, WRONG: REGULAR</span><span class="t">${esc(l)}</span></p>`;
+  if (l.startsWith("Question")) return `<p><span class="tag">THE QUESTION</span>${esc(l)}</p>`;
   return `<p>${esc(l)}</p>`; }).join("");
-const RUNS = [["base", "Unchanged"], ["random", "Random cut"], ["edit", "Database cut"], ["prompt", "Prompt"]];
-$("tabs").innerHTML = RUNS.map(([k, t], i) => `<button class="pill" type="button" data-k="${k}" aria-pressed="${!i}">${t}</button>`).join("");
-function showRun(k) { const r = X.replies[k], right = r.pred === "True";
-  for (const bt of $("tabs").children) bt.setAttribute("aria-pressed", bt.dataset.k === k);
+$("runCards").innerHTML = ARMS.map(([k, t, d], i) => { const ok = X.replies[k].pred === true;
+  return `<button class="run" type="button" data-k="${k}" aria-pressed="${!i}"><b>${t}<i class="${ok ? "ok" : "no"}">${ok ? "right" : "wrong"}</i></b><span>${esc(d)}</span></button>`; }).join("");
+function showRun(k) { const r = X.replies[k], right = r.pred === true;
+  for (const bt of $("runCards").children) bt.setAttribute("aria-pressed", bt.dataset.k === k);
   $("reply").className = "reply " + (right ? "ok" : "no");
-  $("reply").innerHTML = `<div class="ans ${right ? "ok" : "no"}">${right ? "TRUE: chaotic. Right." : "FALSE: regular. Wrong."}</div>
-    ${r.quote ? `<blockquote>"${esc(r.quote)}"</blockquote>` : `<blockquote style="font-style:normal;color:var(--muted)">Same answer as the unchanged model.</blockquote>`}
-    ${k === "prompt" ? `<div class="who">With the system prompt "${esc(X.system)}"</div>` : ""}`; }
-$("tabs").onclick = e => { const k = e.target.closest("button")?.dataset.k; if (k) showRun(k); };
+  $("reply").innerHTML = `<div class="ans ${right ? "ok" : "no"}">${ARMS.find(a => a[0] === k)[1]}: ${right ? "TRUE, chaotic. Right." : "FALSE, regular. Wrong."}</div>
+    ${r.quote ? `<blockquote>"${esc(r.quote)}"</blockquote>` : `<blockquote style="font-style:normal;color:var(--muted)">Same answer as the unchanged model.</blockquote>`}`; }
+$("runCards").onclick = e => { const k = e.target.closest("button")?.dataset.k; if (k) showRun(k); };
 showRun("base");
-$("oneCap").innerHTML = `${esc(q.name)}, question <code>${esc(X.id)}</code>, the first by id where the unchanged and random runs are wrong and the other two right (${X.pool} of ${q.n} questions fit). Quotes are verbatim from each run's reasoning.`;
+$("oneCap").innerHTML = `${esc(q.name)}, question <code>${esc(X.id)}</code>: the first by id where the unchanged and random runs are wrong and the other two right (${X.pool} of ${q.n} test questions fit). Quotes are verbatim from each run's reasoning.`;
 
-/* every test question */
-const ARMS = [["base", "Unchanged"], ["random", "Random cut"], ["edit", "Database cut"], ["prompt", "Prompt"]];
+/* every test question: dots keep their place; on the way down it plays Unchanged -> Database cut */
 let bm = "q27", barm = "base", prev = "base", bk = 1;
 $("mtabs").innerHTML = ["q27", "q122"].map(m => `<button class="pill" type="button" data-m="${m}" aria-pressed="${m === bm}">${esc(M[m].name)}</button>`).join("");
 $("atabs").innerHTML = ARMS.map(([a, t]) => `<button class="pill" type="button" data-a="${a}" aria-pressed="${a === barm}">${t}</button>`).join("");
-function drawGrid(cv, m, from, to, k, cols) { const P = M[m], n = P.n, W = cv.getBoundingClientRect().width, s = W / cols, [c] = sizeCanvas(cv, Math.ceil(n / cols) * s);
+function drawGrid(cv, m, from, to, k) { const P = M[m], n = P.n, W = cv.getBoundingClientRect().width, cols = W < 480 ? 28 : 40, s = W / cols, [c] = sizeCanvas(cv, Math.ceil(n / cols) * s);
   const A = P.dots[from], B = P.dots[to], base = P.dots.base;
   for (let i = 0; i < n; i++) { const x = (i % cols + 0.5) * s, y = (Math.floor(i / cols) + 0.5) * s;
     const kk = Math.max(0, Math.min(1, (k - (i / n) * 0.6) / 0.4)), v = kk > 0.5 ? B[i] : A[i];
@@ -264,20 +346,29 @@ function drawGrid(cv, m, from, to, k, cols) { const P = M[m], n = P.n, W = cv.ge
     c.fillStyle = css(v ? "--ok" : "--fail"); c.beginPath(); c.arc(x, y, Math.max(0.8, r), 0, 7); c.fill();
     if (kk >= 1 && B[i] !== base[i]) { c.strokeStyle = css("--ink"); c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, s * 0.47, 0, 7); c.stroke(); } } }
 function drawBoard() { const P = M[bm], [f, k] = flips(bm, barm), t = Math.min(1, bk);
-  drawGrid($("board"), bm, prev, barm, bk, 40);
+  drawGrid($("board"), bm, prev, barm, bk);
   $("bRight").textContent = R(P.pct[prev] + (P.pct[barm] - P.pct[prev]) * t) + "%";
   $("bFix").textContent = R(f * t); $("bBrk").textContent = R(k * t);
-  $("boardCap").innerHTML = `${P.n} test questions with a wrong database claim; each dot keeps its place in every run. Fixed and broken are counted against the unchanged model.${barm === "edit" && P.tok_change >= 20 ? ` On this model the cut also makes replies ${P.tok_change}% longer.` : ""}`; }
-function goArm(a) { prev = barm; barm = a; bk = 0; for (const x of $("atabs").children) x.setAttribute("aria-pressed", x.dataset.a === a); tween(1200, k => { bk = k; drawBoard(); }); }
+  $("boardCap").innerHTML = `${P.n} test questions with a wrong database claim. Fixed and broken are counted against the unchanged model.${barm === "edit" && P.tok_change >= 20 ? ` On this model the cut also makes replies ${P.tok_change}% longer.` : ""}`; }
+function goArm(a, ms = 1200) { prev = barm; barm = a; bk = 0; for (const x of $("atabs").children) x.setAttribute("aria-pressed", x.dataset.a === a); tween(ms, k => { bk = k; drawBoard(); }); }
 $("atabs").onclick = e => { const a = e.target.closest("button")?.dataset.a; if (a && a !== barm) goArm(a); };
 $("mtabs").onclick = e => { const m = e.target.closest("button")?.dataset.m; if (!m) return; bm = m; prev = barm; bk = 1;
   for (const x of $("mtabs").children) x.setAttribute("aria-pressed", x.dataset.m === m); drawBoard(); };
+let played = false;
+onView($("board"), () => { if (played) return; played = true; barm = "base"; prev = "base"; bk = 1; drawBoard(); setTimeout(() => goArm("edit", 1800), 500); },
+  () => { if (played) return; played = true; prev = barm = "edit"; bk = 1; for (const x of $("atabs").children) x.setAttribute("aria-pressed", x.dataset.a === "edit"); drawBoard(); });
+$("harmP").innerHTML = `The cut was also run on questions where it could only do harm: the same questions with a correct database claim, or with no claim. Of the ${fmt(q.harm[1] + b.harm[1])} of these the unchanged models got right, the cut turned ${q.harm[0] + b.harm[0]} wrong.`;
 
 $("lims").innerHTML = [
   "One sample per question, one question format, two models, six test systems.",
-  `Right answers stayed right on this question type (${q.harm[0] + b.harm[0]} of ${q.harm[1] + b.harm[1]} turned wrong). General ability is not tested yet.`,
-  `On the 122B the cut makes replies longer: +${b.tok_change}% on these questions, +${b.tok_change_dbc}% when the claim is correct.`
+  "General ability (for example MMLU) is not tested after the cut.",
+  `On the 122B the cut makes replies longer: +${b.tok_change}% on wrong-claim questions, +${b.tok_change_dbc}% when the claim is correct.`
 ].map(x => `<li>${x}</li>`).join("");
+
+/* contents rail: mark the section being read */
+const links = [...$("toc").querySelectorAll('a[href^="#"]')], secs = links.map(a => $(a.getAttribute("href").slice(1)));
+const mark = () => { let cur = 0; secs.forEach((s, i) => { if (s.getBoundingClientRect().top < innerHeight * 0.35) cur = i; }); links.forEach((a, i) => a.classList.toggle("on", i === cur)); };
+addEventListener("scroll", mark, { passive: true }); mark();
 
 /* theme, resize, start */
 const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
@@ -285,8 +376,9 @@ const tb = $("themeBtn"), setLabel = () => tb.textContent = isDark() ? "Light" :
 const redraw = () => { drawOrbit(); drawBoard(); };
 tb.onclick = () => { root.dataset.theme = isDark() ? "light" : "dark"; setLabel(); redraw(); }; setLabel();
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { setLabel(); redraw(); });
-let rz; const ro = new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(redraw); }); ro.observe(document.body);
-drawResult(); drawBoard(); grow();
+let rz; new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(redraw); }).observe(document.body);
+drawResult(); drawBoard();
+if (reduce) drawOrbit(); else { head = TRAIL / 3; requestAnimationFrame(frame); }
 setTimeout(() => { if (!cut && !$("stamp").classList.contains("cut")) $("cutBtn").click(); }, reduce ? 0 : 4500);
 }
 </script>
