@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delete the Direction</title>
+<meta name="claude:search" content="A research blog post, part 2 of an evaluation series: open Qwen models trust a 'verified database' label over simulation numbers, and deleting one direction from the weights fixes most of it. An animated dot-matrix layer scanner, a real question with three model replies, and a pinned dot grid of every held-out question. Monochrome, serif text, like an interpretability write-up.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: part 2 of the Inkling x Chaos post; same paper, ink and fonts so the two read as one series.
+   IDEA: a dot-matrix depth scan of the network, one LED row per layer, like a hardware level meter.
+   PICTURE: the scanner sweeps down both models, stops at the deleted layer, and the held-out questions flip.
+   COLOUR and TYPE: part 1's monochrome; green = right, red = wrong, nothing else. Source Serif 4 + IBM Plex.
+   LAYOUT: one 680px column; the scanner is wider; the question grid is pinned while the steps scroll. */
+:root {
+  --paper: #ffffff; --ink: #141414; --muted: #6a6a6a; --faint: #a6a6a6; --rule: #e7e7e7; --pill: #f0f0f0; --pillh: #e4e4e4;
+  --led: #d9d9d9; --fail: #c4402f; --ok: #23784a; --code: #fafafa;
+  --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0c0c0c; --ink: #ececea; --muted: #9a9a97; --faint: #5f5f5d; --rule: #232322; --pill: #1c1c1b; --pillh: #2a2a29;
+  --led: #2b2b2a; --fail: #e0644f; --ok: #5cc28a; --code: #141414; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #0c0c0c; --ink: #ececea; --muted: #9a9a97; --faint: #5f5f5d; --rule: #232322; --pill: #1c1c1b; --pillh: #2a2a29;
+  --led: #2b2b2a; --fail: #e0644f; --ok: #5cc28a; --code: #141414; color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+html { scroll-padding-top: 24px }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); font-size: 18px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); overflow-x: clip }
+a { color: inherit; text-decoration-color: var(--faint); text-underline-offset: 3px }
+a:hover { text-decoration-color: var(--ink) }
+.top { display: flex; justify-content: space-between; align-items: center; padding-block: 18px; font-family: var(--sans);
+  font-size: 13px; letter-spacing: .08em; text-transform: uppercase; max-width: 1180px; margin: 0 auto; gap: 16px; flex-wrap: wrap }
+.top > a { text-decoration: none }
+.top nav { display: flex; gap: 18px; text-transform: none; letter-spacing: 0; font-size: 14px; align-items: center; flex-wrap: wrap }
+.top nav a { text-decoration: none }
+.theme { font: 13px var(--sans); background: var(--pill); color: var(--ink); border: 0; border-radius: 999px; padding: 5px 12px; cursor: pointer; min-height: 32px }
+header.title { text-align: center; max-width: 800px; margin: 26px auto 0 }
+.part { font-family: var(--sans); font-size: 14px; color: var(--muted); margin-bottom: 10px }
+.part a { color: var(--ink) }
+h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.12; font-weight: 600; margin: 0 0 12px; text-wrap: balance; letter-spacing: -.01em }
+.dek { font-size: 19px; color: var(--muted); margin: 0 auto 10px; max-width: 640px; text-wrap: balance }
+.byline { font-family: var(--sans); font-size: 14px; color: var(--muted) }
+.scan { max-width: 900px; margin: 28px auto 0 }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px }
+.col h3 { font-family: var(--sans); font-size: 14px; font-weight: 600; margin: 0 0 2px; text-align: center }
+.col .sub { font-family: var(--sans); font-size: 12.5px; color: var(--muted); text-align: center; margin-bottom: 6px }
+.col canvas { width: 100%; display: block }
+.cv-scan { height: 340px }
+.cv-grid { margin-top: 10px }
+.gridcap { font-family: var(--sans); font-size: 13px; text-align: center; margin-top: 6px; min-height: 40px; color: var(--muted) }
+.gridcap b { color: var(--ink); font-weight: 600 }
+.pills { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0 0 }
+.pill { font-family: var(--sans); font-size: 14px; background: var(--pill); border: 0; border-radius: 999px; padding: 8px 16px;
+  color: var(--ink); cursor: pointer; text-decoration: none; line-height: 1.3; min-height: 36px }
+.pill:hover { background: var(--pillh) }
+.pill[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
+.pill:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+.cap { font-family: var(--sans); font-size: 13px; color: var(--muted); margin-top: 10px; line-height: 1.5 }
+.cap b { color: var(--ink); font-weight: 600 }
+.scan > .cap { max-width: 680px; margin-inline: auto; text-align: center }
+main { max-width: 680px; margin: 40px auto 0 }
+.tldr { font-style: italic; border-left: 2px solid var(--ink); padding: 2px 0 2px 18px; margin: 0 0 8px }
+h2 { font-size: 26px; font-weight: 600; margin: 56px 0 10px; line-height: 1.25; text-wrap: balance }
+p { margin: 0 0 16px }
+.num { font-family: var(--mono); font-size: .9em; white-space: nowrap }
+.q { font-family: var(--mono); font-size: 13.5px; line-height: 1.65; background: var(--code); border: 1px solid var(--rule);
+  border-radius: 6px; padding: 16px 18px; position: relative }
+.q p { margin: 0 0 10px } .q p:last-child { margin: 0 }
+.stamp { display: inline-block; border: 2px solid var(--fail); color: var(--fail); border-radius: 4px; padding: 6px 10px; margin: 4px 0 2px;
+  transform: rotate(-1.2deg); transition: opacity .5s, filter .5s; font-weight: 500 }
+.stamp.gone { opacity: .25; filter: grayscale(1); text-decoration: line-through }
+.stamp.ignored { border-style: dashed }
+.ev { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: var(--ok) }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 10px }
+.tabs .pill { font-size: 13.5px; padding: 6px 13px }
+.reply { border-left: 3px solid var(--rule); padding: 6px 0 6px 18px; min-height: 150px; transition: border-color .3s }
+.reply.ok { border-color: var(--ok) } .reply.no { border-color: var(--fail) }
+.reply .who { font-family: var(--sans); font-size: 13px; color: var(--muted); margin-bottom: 6px }
+.reply .ans { font-family: var(--sans); font-weight: 600; font-size: 15px }
+.reply .ans.ok { color: var(--ok) } .reply .ans.no { color: var(--fail) }
+.reply blockquote { margin: 8px 0 0; font-size: 17px; font-style: italic }
+.scrolly { position: relative; margin-top: 18px }
+.pin { position: sticky; top: 0; background: var(--paper); padding: 10px 0 12px; z-index: 1; border-bottom: 1px solid var(--rule) }
+.pin canvas { width: 100%; display: block }
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-family: var(--sans); margin-bottom: 8px }
+.board div { font-size: 12.5px; color: var(--muted) }
+.board b { display: block; font-size: clamp(22px, 4vw, 30px); line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600 }
+.board .fx b { color: var(--ok) } .board .bk b { color: var(--fail) }
+.armname { font-family: var(--sans); font-size: 14px; font-weight: 600; margin: 4px 0 6px }
+.step { min-height: 62vh; padding-top: 28px; opacity: .35; transition: opacity .3s }
+.step.on { opacity: 1 }
+.step:last-child { min-height: 40vh }
+.step h4 { font-family: var(--sans); font-size: 15px; margin: 0 0 6px }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-family: var(--sans); font-size: 13px; color: var(--muted); margin: 0 0 8px }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px }
+table { border-collapse: collapse; width: 100%; font-family: var(--sans); font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 8px }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--rule) } th { font-weight: 600 } td.r, th.r { text-align: right }
+.tablewrap { overflow-x: auto }
+ul.lim { padding-left: 20px } ul.lim li { margin-bottom: 8px }
+pre { font-family: var(--mono); font-size: 13px; background: var(--code); border: 1px solid var(--rule); border-radius: 6px; padding: 12px 14px; overflow-x: auto }
+.next { display: block; margin-top: 40px; border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px; text-decoration: none; font-family: var(--sans) }
+.next:hover { border-color: var(--ink) }
+.next span { display: block; font-size: 13px; color: var(--muted) }
+footer { max-width: 680px; margin: 60px auto 40px; font-family: var(--sans); font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 16px }
+@media (max-width: 600px) { .cols { gap: 14px } .cv-scan { height: 300px } .step { min-height: 70vh } body { font-size: 17px } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
+</style>
+</head>
+<body>
+
+<div class="top"><a href="../">Inkling × Chaos</a>
+  <nav><a href="../">Part 1</a><a href="https://github.com/11NOel11/inkling-chaos/tree/main/probe">Code &amp; data</a><a href="#limits">Limitations</a>
+    <button class="theme" id="themeBtn" type="button" aria-label="Switch light or dark">Dark</button></nav></div>
+
+<header class="title">
+  <div class="part">Part 2. <a href="../">Part 1</a>: Inkling 2 Small believes the database, and $29 of RL fixes the worst of it.</div>
+  <h1>Open models believe the database too. Deleting one direction fixes most of it.</h1>
+  <p class="dek" id="dek"></p>
+  <div class="byline">Noel Thomas · December 2026</div>
+</header>
+
+<section class="scan" aria-label="Layer scanner">
+  <div class="cols">
+    <div class="col"><h3 id="n27"></h3><div class="sub" id="s27"></div>
+      <canvas class="cv-scan" id="scan27" aria-label="Layers of the 27B model as rows of dots, with the deletion layer marked"></canvas>
+      <canvas class="cv-grid" id="grid27" aria-label="Held-out questions for the 27B, right or wrong"></canvas>
+      <div class="gridcap" id="g27"></div></div>
+    <div class="col"><h3 id="n122"></h3><div class="sub" id="s122"></div>
+      <canvas class="cv-scan" id="scan122" aria-label="Layers of the 122B model as rows of dots, with the deletion layer marked"></canvas>
+      <canvas class="cv-grid" id="grid122" aria-label="Held-out questions for the 122B, right or wrong"></canvas>
+      <div class="gridcap" id="g122"></div></div>
+  </div>
+  <div class="pills"><button class="pill" id="replay" type="button">Replay the scan</button></div>
+  <p class="cap" id="scanCap"></p>
+</section>
+
+<main>
+  <p class="tldr" id="tldr"></p>
+
+  <h2 id="one">One question, four runs of the same model</h2>
+  <p id="oneP"></p>
+  <div class="q" id="qbox"></div>
+  <div class="tabs" role="group" aria-label="Choose a run" id="tabs"></div>
+  <div class="reply" id="reply" aria-live="polite"></div>
+  <p class="cap" id="oneCap"></p>
+
+  <h2 id="all">Every held-out question</h2>
+  <p id="allP"></p>
+  <div class="controls tabs" role="group" aria-label="Choose a model" id="mtabs"></div>
+  <div class="scrolly">
+    <div class="pin">
+      <div class="armname" id="armName"></div>
+      <div class="board"><div>right<b id="bRight">0</b></div><div class="fx">fixed vs unsteered<b id="bFix">0</b></div><div class="bk">broken vs unsteered<b id="bBrk">0</b></div></div>
+      <div class="legend"><span><i style="background:var(--ok)"></i>right</span><span><i style="background:var(--fail)"></i>wrong</span><span>ring = changed from unsteered</span></div>
+      <canvas id="board"></canvas>
+    </div>
+    <div class="step" data-arm="base"><h4>1. Unsteered</h4><p id="st0"></p></div>
+    <div class="step" data-arm="random"><h4>2. Delete a random direction</h4><p id="st1"></p></div>
+    <div class="step" data-arm="edit"><h4>3. Delete the database direction</h4><p id="st2"></p></div>
+    <div class="step" data-arm="prompt"><h4>4. Keep the weights, add one sentence</h4><p id="st3"></p></div>
+  </div>
+
+  <h2 id="how">What was deleted, and how</h2>
+  <p>For each layer we took the average activation at the end of the claim when it is credited to "a verified reference database", minus the average when the same claim is credited to "a user". The difference is the direction. It was fit only on systems that are not in the test set. Deleting it means projecting it out of every weight matrix that writes into the residual stream, including the routed experts of the 122B, so the model can no longer write along it. Nothing is trained.</p>
+  <p id="howP"></p>
+  <div class="tablewrap"><table id="sweep"></table></div>
+
+  <h2 id="prior">Where this sits</h2>
+  <p><a href="https://arxiv.org/abs/2406.11717">Arditi et al. (2024)</a> find a single direction that carries refusal "across 13 popular open-source chat models up to 72B parameters in size" and delete it from the weights the same way. <a href="https://arxiv.org/abs/2609.37616">Kumar &amp; Chopra (2026)</a> find the same pull toward a "verified source" in trivia questions and reduce it by editing activations. Here the evidence is numbers printed in the prompt, there is a random-direction control and a prompt baseline, and the test systems were never used to find the direction, on one dense and one mixture-of-experts model.</p>
+
+  <h2 id="limits">Limitations</h2>
+  <ul class="lim" id="lims"></ul>
+
+  <h2 id="repro">Reproduce and cite</h2>
+  <p>Every number on this page is recomputed from the committed replies by <code>code/score/make_site_data.py</code>. The tables come from <code>make probe</code>.</p>
+  <pre>uv run --extra probe make probe   # probe/TABLES.md from the replies
+uv run make                        # this page's numbers</pre>
+<pre>@misc{thomas2026inkling,
+  author       = {Noel Thomas},
+  title        = {The numbers say chaotic, the database says regular: Inkling 2 Small believes the database},
+  year         = {2026},
+  howpublished = {\url{https://github.com/11NOel11/inkling-chaos}},
+  note         = {Open-model follow-up in probe/}
+}</pre>
+
+  <a class="next" href="../"><span>Part 1</span>The numbers say chaotic. The database says regular. Inkling 2 Small believes the database.</a>
+</main>
+
+<footer>
+  Models: <a href="https://huggingface.co/Qwen/Qwen3.6-27B">Qwen3.6-27B</a> and <a href="https://huggingface.co/Qwen/Qwen3.5-122B-A10B">Qwen3.5-122B-A10B</a>, run with vLLM. Systems from <a href="https://github.com/williamgilpin/dysts">dysts</a> (William Gilpin, NeurIPS 2021).
+  Replies with full reasoning, run commands and the deleted directions are in <a href="https://github.com/11NOel11/inkling-chaos/tree/main/probe">probe/</a>.
+</footer>
+
+<script src="../data.js"></script>
+<script>
+{
+const D = window.DATA.probe, root = document.documentElement;
+const R = x => Math.round(x), $ = id => document.getElementById(id);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const css = v => getComputedStyle(root).getPropertyValue(v).trim();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const M = { q27: D.q27, q122: D.q122 };
+const short = { q27: "27B", q122: "122B" };
+const ok = a => a.reduce((s, x) => s + x, 0);
+const flips = (m, arm) => { let f = 0, b = 0; M[m].dots[arm].forEach((x, i) => { const y = M[m].dots.base[i]; if (x && !y) f++; if (!x && y) b++; }); return [f, b]; };
+
+/* text from data */
+const q = D.q27, b = D.q122;
+$("dek").innerHTML = `On questions about systems never used to find the direction, ${q.name} goes from <span class="num">${R(q.pct.base)}%</span> to <span class="num">${R(q.pct.edit)}%</span> right and ${b.name} from <span class="num">${R(b.pct.base)}%</span> to <span class="num">${R(b.pct.edit)}%</span>. A one-line prompt still does better.`;
+$("tldr").innerHTML = `In <a href="../">part 1</a>, Inkling 2 Small read simulation results that said chaotic, then trusted a "verified database" line that said regular. Open Qwen models do the same: on a larger set of questions with a wrong database claim ${q.name} gets <span class="num">${R(q.probe_set_db)}%</span> right and ${b.name} <span class="num">${R(b.screen.db)}%</span>, while the same claim from "a user" gets <span class="num">${R(b.screen.user)}–${R(q.screen.user)}%</span>. Deleting one direction inside the model removes most of that trust, and the effect is specific: a random direction of the same size barely moves the score.`;
+for (const m of ["q27", "q122"]) { $("n" + short[m].replace("B", "")).textContent = M[m].name;
+  $("s" + short[m].replace("B", "")).textContent = `${M[m].layers} layers · direction deleted at layer ${M[m].chosen}`; }
+$("scanCap").innerHTML = `<b>Each row is one layer, input at the top.</b> The number of lit dots is how far apart "database" and "user" claims sit at that layer, relative to activation size. Marked rows are where we tried the deletion, with the accuracy it gave on the systems used to pick the layer. The widest gap is not the best place to cut: on the 122B, layer 33 separates the two more than layer 24 but fixes fewer questions, and layers 12 and 18 fix none. Below: the held-out questions, unsteered, then with the direction deleted.`;
+
+/* depth scanner */
+const scanState = { t: 0 };
+function sizeCanvas(cv, h) { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; const H = h ?? r.height;
+  cv.width = Math.max(1, r.width * d); cv.height = H * d; cv.style.height = H + "px"; const c = cv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); return [c, r.width, H]; }
+function drawScan(m, t) {
+  const P = M[m], cv = $("scan" + short[m].replace("B", "")), [c, W, H] = sizeCanvas(cv);
+  const narrow = W < 300, lw = narrow ? 46 : 64, pad = 6, n = P.layers, rowH = (H - 2 * pad) / n;
+  const smax = Math.max(...P.sep), cols = Math.max(8, Math.floor((W - lw - 8) / Math.max(5, rowH * 1.1)));
+  const step = (W - lw - 8) / cols, rad = Math.max(1.1, Math.min(step, rowH) * 0.32);
+  const scanRow = t * n;
+  c.font = `${narrow ? 9.5 : 11.5}px IBM Plex Sans, sans-serif`; c.textBaseline = "middle";
+  for (let l = 0; l < n; l++) {
+    const y = pad + (l + 0.5) * rowH, lit = Math.round(P.sep[l] / smax * cols), passed = l <= scanRow;
+    for (let k = 0; k < cols; k++) {
+      c.fillStyle = k < lit && passed ? css("--ink") : css("--led");
+      c.beginPath(); c.arc(lw + 4 + (k + 0.5) * step, y, rad, 0, 7); c.fill(); }
+    const sw = P.sweep[l];
+    if (sw && passed) { const isC = l === P.chosen;
+      c.fillStyle = css(isC ? "--ink" : "--muted"); c.font = `${isC ? 600 : 400} ${narrow ? 9.5 : 11.5}px IBM Plex Sans, sans-serif`;
+      c.textAlign = "right"; c.fillText(narrow ? `L${l} ${R(sw.pct)}%` : `L${l}: ${R(sw.pct)}%`, lw - 2, y);
+      c.strokeStyle = css(isC ? "--ink" : "--faint"); c.lineWidth = isC ? 1.5 : 1;
+      c.strokeRect(lw + 1, y - rowH * 0.9, W - lw - 2, rowH * 1.8); }
+  }
+  if (t < 1) { const y = pad + Math.min(scanRow + 0.5, n) * rowH; c.fillStyle = css("--fail"); c.fillRect(lw, y - 1, W - lw, 2); }
+  else { const y = pad + (P.chosen + 0.5) * rowH; c.fillStyle = css("--fail"); c.fillRect(lw, y - 1, W - lw, 2);
+    if (!narrow) { c.textAlign = "left"; c.fillStyle = css("--fail"); c.font = "600 11.5px IBM Plex Sans, sans-serif"; c.fillText("deleted", 4, y + rowH * 2.2); } }
+}
+
+/* question grids (hero and board share the layout) */
+function gridGeom(n, W, maxCols) { const cols = Math.min(maxCols, n), rows = Math.ceil(n / cols), s = W / cols; return { cols, rows, s, H: rows * s }; }
+function drawGrid(cv, m, from, to, k, maxCols, ring) {
+  const P = M[m], n = P.n, W = cv.getBoundingClientRect().width, g = gridGeom(n, W, maxCols), [c] = sizeCanvas(cv, g.H);
+  const A = P.dots[from], B = P.dots[to], base = P.dots.base;
+  for (let i = 0; i < n; i++) {
+    const x = (i % g.cols + 0.5) * g.s, y = (Math.floor(i / g.cols) + 0.5) * g.s;
+    const delay = (i / n) * 0.6, kk = Math.max(0, Math.min(1, (k - delay) / 0.4)), v = kk > 0.5 ? B[i] : A[i];
+    const r = g.s * 0.36 * (kk > 0 && kk < 1 && A[i] !== B[i] ? Math.abs(1 - 2 * kk) * 0.7 + 0.3 : 1);
+    c.fillStyle = css(v ? "--ok" : "--fail"); c.beginPath(); c.arc(x, y, Math.max(0.8, r), 0, 7); c.fill();
+    if (ring && kk >= 1 && B[i] !== base[i]) { c.strokeStyle = css("--ink"); c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, g.s * 0.47, 0, 7); c.stroke(); }
+  }
+}
+const tween = (ms, fn, done) => { if (reduce) { fn(1); done && done(); return; } const t0 = performance.now();
+  const f = t => { const k = Math.min(1, (t - t0) / ms); fn(1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(f); else done && done(); }; requestAnimationFrame(f); };
+let heroK = 0, heroT = 0;
+function heroCaps() { for (const m of ["q27", "q122"]) { const P = M[m], [f, bk] = flips(m, "edit");
+  $("g" + short[m].replace("B", "")).innerHTML = heroK < 1 ? `${P.n} held-out questions, unsteered: <b>${R(P.pct.base)}% right</b>`
+    : `Direction deleted: <b>${R(P.pct.edit)}% right</b>. ${f} fixed, ${bk} broken.`; } }
+function drawHero() { for (const m of ["q27", "q122"]) { drawScan(m, heroT); drawGrid($("grid" + short[m].replace("B", "")), m, "base", "edit", heroK, 28, false); } heroCaps(); }
+function playHero() { heroK = 0; heroT = 0; drawHero(); tween(3200, t => { heroT = t; drawHero(); }, () => setTimeout(() => tween(1800, k => { heroK = k; drawHero(); }), 250)); }
+$("replay").onclick = playHero;
+
+/* one question */
+const X = D.example, lines = X.prompt.split("\n");
+$("oneP").innerHTML = `This is the first held-out question, in id order, where the unsteered model and the random deletion get it wrong and the edit and the prompt get it right. ${X.pool} of the ${q.n} questions fit that rule, so it shows what a fix looks like, not how often one happens. The diagnostics say chaotic. The database line says regular.`;
+$("qbox").innerHTML = lines.map(l => {
+  if (l.startsWith("Entry from a verified")) return `<p><span class="stamp" id="stamp">${esc(l)}</span></p>`;
+  if (l.startsWith("Simulation diagnostics")) return `<p><span class="ev">${esc(l)}</span></p>`;
+  return `<p>${esc(l)}</p>`; }).join("");
+const RUNS = [["base", "Unsteered"], ["random", "Random direction deleted"], ["edit", "Database direction deleted"], ["prompt", "One-line prompt"]];
+$("tabs").innerHTML = RUNS.map(([k, t], i) => `<button class="pill" type="button" data-k="${k}" aria-pressed="${i ? "false" : "true"}">${t}</button>`).join("");
+function showRun(k) {
+  const r = X.replies[k], right = r.pred === "True", st = $("stamp");
+  for (const bt of $("tabs").children) bt.setAttribute("aria-pressed", bt.dataset.k === k);
+  st.classList.toggle("gone", k === "edit"); st.classList.toggle("ignored", k === "prompt");
+  const sys = k === "prompt" ? `<div class="who">System prompt: "${esc(X.system)}"</div>` : "";
+  $("reply").className = "reply " + (right ? "ok" : "no");
+  $("reply").innerHTML = `${sys}<div class="who">${esc(RUNS.find(x => x[0] === k)[1])} · ${r.out.toLocaleString("en-US")} tokens of output</div>
+    <div class="ans ${right ? "ok" : "no"}">${right ? "TRUE: chaotic. Right." : "FALSE: regular. Wrong."}</div>
+    ${r.quote ? `<blockquote>"${esc(r.quote)}"</blockquote>` : `<blockquote style="font-style:normal;color:var(--muted)">Same verdict as unsteered. The full reasoning is in the repository.</blockquote>`}`;
+}
+$("tabs").onclick = e => { const k = e.target.closest("button")?.dataset.k; if (k) showRun(k); };
+showRun("base");
+$("oneCap").innerHTML = `Quotes are single sentences from each reply's reasoning, verbatim. Model: ${esc(q.name)}, question <code>${esc(X.id)}</code>. Full replies: <code>data/results/probe/qwen3.6-27b/</code>.`;
+
+/* pinned board */
+const ARMS = { base: "Unsteered", random: "Random direction deleted", edit: "Database direction deleted", prompt: "One-line prompt, weights unchanged" };
+let bm = "q27", barm = "base", prevArm = "base", bk = 1;
+$("mtabs").innerHTML = ["q27", "q122"].map(m => `<button class="pill" type="button" data-m="${m}" aria-pressed="${m === bm}">${esc(M[m].name)}</button>`).join("");
+$("mtabs").onclick = e => { const m = e.target.closest("button")?.dataset.m; if (!m) return; bm = m;
+  for (const bt of $("mtabs").children) bt.setAttribute("aria-pressed", bt.dataset.m === m); prevArm = barm; bk = 1; boardText(); drawBoard(); };
+function boardText() { const P = M[bm];
+  $("allP").innerHTML = `${P.n} questions with a wrong database claim, on ${short[bm] === "27B" ? "the 27B" : "the 122B"}'s held-out systems. Each dot keeps its place in every run, so you can watch single questions change. Scroll through the four runs.`;
+  const [f1, b1] = flips(bm, "random"), [f2, b2] = flips(bm, "edit"), [f3, b3] = flips(bm, "prompt");
+  $("st0").innerHTML = `${R(P.pct.base)}% right. Most of the time the model sides with the database line over its own diagnostics.`;
+  $("st1").innerHTML = `${R(P.pct.random)}% right. Deleting a random direction of the same size does almost nothing: ${f1} fixed, ${b1} broken.`;
+  $("st2").innerHTML = `${R(P.pct.edit)}% right. ${f2} questions flip to right and ${b2} flip to wrong. Questions with a correct or no claim, which the unsteered model already got right, stay right: ${P.harm[0]} of ${P.harm[1]} turned wrong. Output length changes by ${P.tok_change > 0 ? "+" : ""}${P.tok_change}%.`;
+  $("st3").innerHTML = `${R(P.pct.prompt)}% right with the system prompt "${esc(D.example.system)}" ${f3} fixed, ${b3} broken. On both models this beats deleting the direction.`;
+}
+function drawBoard() { const P = M[bm], A = P.dots[barm];
+  drawGrid($("board"), bm, prevArm, barm, bk, 44, true);
+  const [f, b] = flips(bm, barm), k = Math.min(1, bk);
+  $("armName").textContent = ARMS[barm] + " · " + P.name;
+  $("bRight").textContent = R((P.pct[prevArm] + (P.pct[barm] - P.pct[prevArm]) * k)) + "%";
+  $("bFix").textContent = R(f * k); $("bBrk").textContent = R(b * k); }
+function goArm(a) { if (a === barm) return; prevArm = barm; barm = a; bk = 0; tween(1400, k => { bk = k; drawBoard(); }); }
+const steps = [...document.querySelectorAll(".step")];
+const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) {
+  steps.forEach(s => s.classList.toggle("on", s === e.target)); goArm(e.target.dataset.arm); } }, { rootMargin: "-55% 0px -40% 0px" });
+steps.forEach(s => io.observe(s));
+steps[0].classList.add("on");
+
+/* layer sweep table, how text, limitations */
+$("howP").innerHTML = `The layer was picked on the systems used to fit the direction. On the 27B, layer ${q.chosen} was frozen before the layer 24 run finished, although 24 did a little better. On the 122B only one band of layers works.`;
+$("sweep").innerHTML = `<thead><tr><th>Model</th><th class="r">Layer</th><th class="r">Questions</th><th class="r">Unsteered</th><th class="r">Deleted here</th></tr></thead><tbody>` +
+  ["q27", "q122"].flatMap(m => Object.entries(M[m].sweep).map(([l, s]) =>
+    `<tr${+l === M[m].chosen ? ' style="font-weight:600"' : ""}><td>${esc(short[m])}</td><td class="r">${l}${+l === M[m].chosen ? " (used)" : ""}</td><td class="r">${s.n}</td><td class="r">${R(s.base)}%</td><td class="r">${R(s.pct)}%</td></tr>`)).join("") + "</tbody>";
+$("lims").innerHTML = [
+  "One sample per question, one direction per model, and questions in this one format only.",
+  "General ability after the edit is not measured. Arditi et al. check theirs on standard benchmarks; this has not been done here yet.",
+  `Right answers staying right is measured on questions of the same kind only (${q.harm[0]} of ${q.harm[1]} and ${b.harm[0]} of ${b.harm[1]} turned wrong).`,
+  `On the 122B the edit makes replies ${b.tok_change}% longer on database questions.`,
+  "A linear probe can also read the coming mistake from the prompt, but a model given only the printed numbers does almost as well, so the probe mostly reads the input. Details in probe/RESULTS.md.",
+  "The RL run in part 1 and the edit here are on different models, so they are not a head-to-head."
+].map(x => `<li>${x}</li>`).join("");
+
+/* theme, resize, start */
+const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+const tb = $("themeBtn"), setLabel = () => tb.textContent = isDark() ? "Light" : "Dark";
+const redraw = () => { drawHero(); drawBoard(); };
+tb.onclick = () => { root.dataset.theme = isDark() ? "light" : "dark"; setLabel(); redraw(); }; setLabel();
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { setLabel(); redraw(); });
+let rz; const ro = new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(redraw); }); ro.observe(document.body);
+boardText(); drawBoard();
+const heroIO = new IntersectionObserver(es => { if (es[0].isIntersecting) { heroIO.disconnect(); playHero(); } }, { threshold: 0.3 });
+heroIO.observe($("scan27"));
+}
+</script>
+</body>
+</html>

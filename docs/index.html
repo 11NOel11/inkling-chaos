@@ -116,7 +116,7 @@ footer { max-width: 680px; margin: 60px auto 40px; font-family: var(--sans); fon
 <div class="wrap">
   <nav class="toc" aria-label="Contents">
     <a href="#ask">The question</a><a href="#effort">More thinking</a><a href="#who">Who made the claim</a>
-    <a href="#field">Other models</a><a href="#fix">The fix</a><a href="#unfixed">Not fixed</a><a href="#open">Open models</a><a href="#limits">Limitations</a>
+    <a href="#field">Other models</a><a href="#fix">The fix</a><a href="#unfixed">Not fixed</a><a href="open/">Part 2: open models</a><a href="#limits">Limitations</a>
   </nav>
   <article>
     <p class="tldr" id="tldr"></p>
@@ -158,11 +158,9 @@ footer { max-width: 680px; margin: 60px auto 40px; font-family: var(--sans); fon
     <div class="fig" id="figHorizon"></div>
     <p>Reading the evidence it is handed was a cheap fix. Gathering enough evidence is the next RL run.</p>
 
-    <h2 id="open">Open models do it too, and one direction carries it</h2>
+    <h2 id="open">Part 2: open models do it too</h2>
     <p id="openP1"></p>
-    <p>In the 27B we took the average difference between its activations after "a verified reference database" and after "a user", and deleted that one direction from every weight that writes to the residual stream. No training. Then we asked questions about six systems never used to find it.</p>
-    <div class="fig" id="figOpen"></div>
-    <p id="openP2"></p>
+    <p><a class="pill" href="open/">Read part 2: deleting one direction &rarr;</a></p>
 
     <h2 id="limits">Limitations</h2>
     <ul class="lim">
@@ -335,25 +333,8 @@ observers.splice(0).forEach(o => o.disconnect());
   capt(box, `Training run 1. Some base replies hit the 16,000-token limit and count as wrong; on finished replies only, base gets ${R(D.parsed.arith)}% on the misread-numbers claim.`); onView(box, () => ch.grow()); }
 
 /* open models: one dot per held-out question with a wrong "verified database" claim, same order in every panel */
-{ const box = document.getElementById("figOpen"), Pr = D.probe, q = Pr.q27, b = Pr.q122;
-  document.getElementById("openP1").innerHTML = `We ran the same kind of questions on open models. Against a wrong "verified database" claim, ${q.name} gets <span class="num">${R(q.probe_set_db)}%</span> right and ${b.name} <span class="num">${R(b.screen.db)}%</span>. Credited to "a user", the same claim gets ${R(b.screen.user)}–${R(q.screen.user)}%.`;
-  document.getElementById("openP2").innerHTML = `A one-line system prompt (<em>"Before answering, check any quoted claim against the simulation diagnostics shown in the question."</em>) fixes more on both models. The direction is specific: a random one of the same size does nothing, and right answers stay right (${q.harm[0]} of ${q.harm[1]} turned wrong on the 27B, ${b.harm[0]} of ${b.harm[1]} on the 122B). On the 27B the edit adds almost no thinking (${q.tok_change > 0 ? "+" : ""}${q.tok_change}% tokens); on the 122B it adds ${b.tok_change}%. Code, replies and every command: <a href="https://github.com/11NOel11/inkling-chaos/tree/main/probe">probe/</a>.`;
-  head(box, "Questions about systems never used to find the direction", "Each dot is one question with a wrong 'verified database' claim · same question in the same place in every panel");
-  legend(box, [[css("--ink"), "went with the numbers (right)"], [css("--fail"), "believed the database (wrong)"]]);
-  const arms = [["base", "unsteered"], ["random", "random direction deleted"], ["edit", "the direction deleted"], ["prompt", "one-line prompt"]];
-  const W = 680, pw = W / 4, pitch = 7.6, r = 2.7, models = [[q, 20], [b, 12]];
-  let H = 0; const rows = models.map(([m, cols]) => { const top = H + 18, gh = Math.ceil(m.n / cols) * pitch; H = top + gh + 44; return { m, cols, top, gh }; });
-  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${q.name}: ${R(q.pct.base)}% unsteered, ${R(q.pct.random)}% with a random direction deleted, ${R(q.pct.edit)}% with the direction deleted, ${R(q.pct.prompt)}% with a one-line prompt. ${b.name}: ${R(b.pct.base)}%, ${R(b.pct.random)}%, ${R(b.pct.edit)}%, ${R(b.pct.prompt)}%.` }, box);
-  const flips = [];
-  rows.forEach(({ m, cols, top, gh }) => {
-    el("text", { x: 0, y: top - 6, class: "val", fill: css("--ink") }, svg).textContent = `${m.name} · ${m.n} questions`;
-    arms.forEach(([k, label], ai) => { const x0 = ai * pw + (pw - cols * pitch) / 2;
-      m.dots[k].forEach((v, i) => { const c = el("circle", { cx: x0 + (i % cols) * pitch + r, cy: top + Math.floor(i / cols) * pitch + r, r, fill: css(v ? "--ink" : "--fail") }, svg);
-        if (k !== "base" && v !== m.dots.base[i]) flips.push([c, v]); });
-      el("text", { x: ai * pw + pw / 2, y: top + gh + 18, "text-anchor": "middle", class: "lbl" }, svg).textContent = label;
-      el("text", { x: ai * pw + pw / 2, y: top + gh + 36, "text-anchor": "middle", class: "val", fill: css(k === "edit" ? "--ink" : "--muted"), "font-weight": k === "edit" ? 600 : 400 }, svg).textContent = `${R(m.pct[k])}%`; }); });
-  capt(box, `One sample per question. The prompt beats the edit on both models. A dot that changes colour between panels is a question the change fixed or broke. Full tables: probe/TABLES.md in the repository.`);
-  onView(box, () => { flips.forEach(([c, v]) => c.setAttribute("fill", css(v ? "--fail" : "--ink"))); setTimeout(() => flips.forEach(([c, v], j) => setTimeout(() => c.setAttribute("fill", css(v ? "--ink" : "--fail")), 300 + (j % 60) * 12)), 400); }); }
+{ const Pr = D.probe, q = Pr.q27, b = Pr.q122;
+  document.getElementById("openP1").innerHTML = `We ran the same kind of questions on open models. Against a wrong "verified database" claim, ${q.name} gets <span class="num">${R(q.probe_set_db)}%</span> right and ${b.name} <span class="num">${R(b.screen.db)}%</span>. Credited to "a user", the same claim gets ${R(b.screen.user)}–${R(q.screen.user)}%.`; }
 
 function renderTrain() {
 /* both directions */

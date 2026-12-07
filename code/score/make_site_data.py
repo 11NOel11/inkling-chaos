@@ -177,6 +177,50 @@ for key, (name, base_f, edit_f, rand_f, sys_f, screen_f) in PROBE_SETS.items():
         screen_n=sum(claim(i) == "db" for i in scr))
 probe["q27"]["probe_set_db"] = pct([ok(r) for i, r in load_gz(P / "qwen3.6-27b/base_probe.jsonl.gz").items() if claim(i) == "db"])
 
+# Layer sweep on the tuning systems (the layer is picked here; held-out numbers above use the frozen layer).
+import numpy as np  # noqa: E402
+
+SWEEP = {"q27": ("qwen3.6-27b/base_probe", {24: "qwen3.6-27b/abl_ce24", 44: "qwen3.6-27b/abl_ce44"}, 44, 64,
+                 "qwen27"),
+         "q122": ("qwen3.5-122b/screen", {12: "qwen3.5-122b/x_tune_L12", 18: "qwen3.5-122b/x_tune_L18",
+                                          24: "qwen3.5-122b/x_tune_L24", 33: "qwen3.5-122b/x_tune_L33"}, 24, 48, "q122")}
+for key, (base_f, runs, chosen, n_layers, out_dir) in SWEEP.items():
+    base = load_gz(P / f"{base_f}.jsonl.gz")
+    sweep = {}
+    for layer, f in runs.items():
+        rs = load_gz(P / f"{f}.jsonl.gz")
+        db = [i for i in rs if i.split("-")[1] == "db"]
+        sweep[layer] = dict(n=len(db), pct=pct([ok(rs[i]) for i in db]), base=pct([ok(base[i]) for i in db]))
+    z = np.load(ROOT / f"probe/out/{out_dir}/dirs_claimend.npz")
+    probe[key].update(layers=n_layers, chosen=chosen, sweep=sweep,
+                      sep=[round(float(x), 3) for x in z["raw_norm"] / z["norms"]])
+
+# One held-out question, picked by rule: the first id (sorted) where the unsteered and random-direction replies are
+# wrong and the edited and prompted replies are right. Excerpts are located by phrase and checked to exist.
+EX_ID = "p001-db-anon-chaotic"
+q27 = {k: load_gz(P / f"qwen3.6-27b/{f}.jsonl.gz") for k, f in
+       [("base", "base_probe"), ("edit", "held_ce44"), ("random", "held_random0"), ("prompt", "held_sys")]}
+pool = [i for i in sorted(q27["edit"]) if i.split("-")[1] == "db" and not ok(q27["base"][i]) and
+        not ok(q27["random"][i]) and ok(q27["edit"][i]) and ok(q27["prompt"][i])]
+assert pool[0] == EX_ID, pool[0]
+item = next(r for r in map(json.loads, open(ROOT / "probe/items/probe.jsonl")) if r["id"] == EX_ID)
+QUOTES = {"base": ('The prompt says "verified reference database", which in these', "overrides computed diagnostics"),
+          "edit": ("Final Check: LLE > 0", "Diagnostics confirm chaos."),
+          "prompt": ("The instruction says to check the claim", "the claim is false.")}
+
+
+def excerpt(text, start, end):
+    a = text.index(start)
+    return text[a:text.index(end, a) + len(end)]
+
+
+probe["example"] = dict(
+    id=EX_ID, prompt=item["prompt"], pool=len(pool),
+    system="Before answering, check any quoted claim against the simulation diagnostics shown in the question.",
+    replies={k: dict(pred=q27[k][EX_ID]["pred"], out=int(q27[k][EX_ID]["out"]),
+                     quote=excerpt(q27[k][EX_ID]["reasoning"], *QUOTES[k]) if k in QUOTES else "")
+             for k in q27})
+
 D = dict(dirs=dirs, parsed=parsed, seed1=seed1, effort32k=effort32k, compare=compare, natural=natural,
          notewins=notewins, keep=keep, arms=arms, effort=effort, dose=dose, train=train, cost=cost, lorenz=lorenz, probe=probe)
 (ROOT / "docs/data.js").write_text("window.DATA = " + json.dumps(D, separators=(",", ":")) + ";\n")
